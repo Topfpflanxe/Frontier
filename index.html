@@ -563,7 +563,7 @@ addEventListener('keydown',e=>{if(!MENU)return;e.stopImmediatePropagation();e.pr
 const maxhp=m=>80+m.lv*4;
 const mon=(i,lv)=>{const m={i,lv,xp:0};m.hp=maxhp(m);return m};
 const save=()=>{try{localStorage.setItem('messing4',JSON.stringify({TEAM,Q}))}catch(_){}};
-const pic=(m,flip)=>`<div>${CRE[m.i].n} L${m.lv} ${typen(m).map(t=>`<span style="font-size:.7em;color:${TC[t]}">${t}</span>`).join(' ')}<br>KP ${Math.max(0,m.hp)}/${maxhp(m)}<br><img src="${CRE[m.i].cv.toDataURL()}" style="width:calc(var(--s)*32px);image-rendering:pixelated${flip?';transform:scaleX(-1)':''}"></div>`;
+const pic=(m,flip)=>`<div>${CRE[m.i].n} L${m.lv} ${typen(m).map(t=>`<span style="font-size:.7em;color:${TC[t]}">${t}</span>`).join(' ')}<br>HP ${Math.max(0,m.hp)}/${maxhp(m)}<br><img src="${CRE[m.i].cv.toDataURL()}" style="width:calc(var(--s)*32px);image-rendering:pixelated${flip?';transform:scaleX(-1)':''}"></div>`;
 /* ===== Typ-System nach Pokémon-Vorbild =====
    Tabelle: CHART[Angriffstyp][Verteidigertyp] = Multiplikator (fehlt = 1x).
    2x sehr effektiv, 0.5x nicht sehr effektiv, 0x keine Wirkung.
@@ -574,8 +574,10 @@ const STAB=1.5;
 const typen=m=>CRE[m.i].t2?[CRE[m.i].t,CRE[m.i].t2]:[CRE[m.i].t];
 const eff=(at,d)=>typen(d).reduce((k,t)=>k*((CHART[at]||{})[t]??1),1);
 /* Grundschaden durch STAB geteilt: ein normaler Treffer bleibt so stark wie vorher */
+/* Level-Unterschied: gleiches Level = 1x, höheres Level macht deutlich mehr, niedrigeres deutlich weniger Schaden */
+const lvf=(a,d)=>Math.min(2.5,Math.max(.4,((a.lv+2)/(d.lv+2))**1.5));
 function schaden(a,d){const mt=CRE[a.i].t,k=(typen(a).includes(mt)?STAB:1)*eff(mt,d);
- return k===0?0:Math.max(1,Math.round((15+a.lv)/STAB*k*(.8+.2*(a.a||1))*(1.2-.2*(d.d||1))))}
+ return k===0?0:Math.max(1,Math.round((15+a.lv)/STAB*k*lvf(a,d)*(.8+.2*(a.a||1))*(1.2-.2*(d.d||1))))}
 function wirkung(a,d){const e=eff(CRE[a.i].t,d);return e===0?` Es hat keine Wirkung auf ${CRE[d.i].n}...`:e>1?' Es ist sehr effektiv!':e<1?' Es ist nicht sehr effektiv...':''}
 function hit(a,d){const n=schaden(a,d);d.hp-=n;anim({mine:a===TEAM[0],hp:d.hp},520);return (n?`${CRE[a.i].n} trifft: ${n} Schaden!`:`${CRE[a.i].n} greift an.`)+wirkung(a,d)}
 const STATUS={Eisen:{n:'Panzerplatten',w:'d',v:.5,selbst:1,info:'Vert. +0.5'},Strom:{n:'Rostfunke',w:'d',v:-.5,selbst:0,info:'Gegner-Vert. -0.5'},Dampf:{n:'Überdruck',w:'a',v:.5,selbst:1,info:'Angriff +0.5'}};
@@ -612,12 +614,12 @@ function tasche(w,msg){const b=bag(),me=TEAM[0];
    else{anim({ball:1},1500);gegner(w,'Die Kapsel springt auf!')}},CAPIMG],
   [`Heiltrank x${b.trank}`,()=>{
    if(!b.trank)return tasche(w,'Keine Heiltränke mehr.');
-   if(me.hp>=maxhp(me))return tasche(w,`${CRE[me.i].n} hat schon volle KP.`);
+   if(me.hp>=maxhp(me))return tasche(w,`${CRE[me.i].n} hat schon volle HP.`);
    b.trank--;me.hp=Math.min(maxhp(me),me.hp+40);if(BT)BT.hp[0]=me.hp;gegner(w,`${CRE[me.i].n} wird geheilt.`)}],
   ['Zurück',()=>fight(w)]],{battle:true,cols:1})}
 function wechsel(w,page=0){const l=TEAM.map((m,j)=>j).filter(j=>j&&TEAM[j].hp>0);
  if(!l.length)return fight(w,'Kein anderer Bot ist bereit.');
- const opts=l.slice(page*3,page*3+3).map(j=>{const m=TEAM[j];return[`${CRE[m.i].n} L${m.lv} KP ${m.hp}/${maxhp(m)}`,()=>{
+ const opts=l.slice(page*3,page*3+3).map(j=>{const m=TEAM[j];return[`${CRE[m.i].n} L${m.lv} HP ${m.hp}/${maxhp(m)}`,()=>{
    [TEAM[0],TEAM[j]]=[TEAM[j],TEAM[0]];frisch(TEAM[0]);if(BT){BT.me=TEAM[0];BT.hp[0]=TEAM[0].hp}gegner(w,`Los, ${CRE[TEAM[0].i].n}!`)}]});
  if(l.length>3)opts.push(['Mehr',()=>wechsel(w,(page+1)%Math.ceil(l.length/3))]);
  opts.push(['Zurück',()=>fight(w)]);menu('Wen schickst du los?',opts,{battle:true,cols:1})}
@@ -682,7 +684,7 @@ function drawBattle(){const n=performance.now(),e=n-BT.t0,c=ctx;
   const dead=BT.hp[i]<=0;if(hide[i]||flash[i])return;const bob=Math.sin(n/260+i*2)*1.5|0,img=CRE[m.i].cv;
   c.save();c.translate(x+shake*(i?1:-1)+(i?0:z),y+bob+(dead?z*.7:0));if(!i)c.scale(-1,1);c.drawImage(img,0,0,z,dead?z*.3:z);c.restore()});
  GL['.']='00002';[[BT.me,88,56,0],[BT.w,4,4,1]].forEach(([m,x,y,i])=>{S(c,'#2b1d14',x-1,y-1,70,30);S(c,'#f7f2e1',x,y,68,28);pxt(c,CRE[m.i].n+' L'+m.lv,x+3,y+4);
-  const q=Math.max(0,BT.hp[i])/maxhp(m);m['bar']=(m.bar??q)+(q-(m.bar??q))*.12;S(c,'#2b1d14',x+3,y+12,62,5);S(c,m.bar>.5?'#4cae50':m.bar>.2?'#e0a020':'#d8402c',x+4,y+13,60*m.bar,3);pxt(c,`KP${Math.max(0,BT.hp[i])} A${m.a||1} V${m.d||1}`,x+3,y+20)});
+  const q=Math.max(0,BT.hp[i])/maxhp(m);m['bar']=(m.bar??q)+(q-(m.bar??q))*.12;S(c,'#2b1d14',x+3,y+12,62,5);S(c,m.bar>.5?'#4cae50':m.bar>.2?'#e0a020':'#d8402c',x+4,y+13,60*m.bar,3);pxt(c,`HP${Math.max(0,BT.hp[i])} A${m.a||1} V${m.d||1}`,x+3,y+20)});
  if(ball){const[x,y,w]=ball;c.save();c.translate(x+w,y);c.rotate(w*.12);c.drawImage(CAP,-6.5,-8.5);c.restore()}c.restore()}
 /* ---------- NPCs ---------- */
 const look=(k,hat)=>{const o={};for(const key in SP){const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');g.drawImage(SP[key],0,0);
