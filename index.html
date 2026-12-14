@@ -560,7 +560,7 @@ addEventListener('keydown',e=>{if(!MENU)return;e.stopImmediatePropagation();e.pr
  const k=MENU.cols||1,back=MENU.opts.findIndex(p=>p[0]==='Zurück');
  if((c==='Escape'||c==='Backspace'||c==='KeyX')&&back>=0){pick(back);return}
  if(c==='ArrowDown'||c==='KeyS')MSEL=(MSEL+k)%n;else if(c==='ArrowUp'||c==='KeyW')MSEL=(MSEL+n-k)%n;else if(c==='ArrowRight'||c==='KeyD')MSEL=(MSEL+1)%n;else if(c==='ArrowLeft'||c==='KeyA')MSEL=(MSEL+n-1)%n;else if(c==='Enter'||c==='Space'||c==='KeyZ'){if(!e.repeat)pick(MSEL);return}if(n)mark()},true);
-const maxhp=m=>80+m.lv*4;
+const maxhp=m=>80+m.lv*6;
 const mon=(i,lv)=>{const m={i,lv,xp:0};m.hp=maxhp(m);return m};
 const save=()=>{try{localStorage.setItem('messing4',JSON.stringify({TEAM,Q}))}catch(_){}};
 const pic=(m,flip)=>`<div>${CRE[m.i].n} L${m.lv} ${typen(m).map(t=>`<span style="font-size:.7em;color:${TC[t]}">${t}</span>`).join(' ')}<br>HP ${Math.max(0,m.hp)}/${maxhp(m)}<br><img src="${CRE[m.i].cv.toDataURL()}" style="width:calc(var(--s)*32px);image-rendering:pixelated${flip?';transform:scaleX(-1)':''}"></div>`;
@@ -569,17 +569,18 @@ const pic=(m,flip)=>`<div>${CRE[m.i].n} L${m.lv} ${typen(m).map(t=>`<span style=
    2x sehr effektiv, 0.5x nicht sehr effektiv, 0x keine Wirkung.
    Hat der Verteidiger zwei Typen (t2), werden beide Multiplikatoren malgenommen (4x / 0.25x).
    STAB: passt der Typ der Attacke zu einem Typ des Angreifers, gibt es 1.5x. */
-const CHART={Dampf:{Eisen:2,Strom:.5},Eisen:{Strom:2,Dampf:.5},Strom:{Dampf:2,Eisen:.5}};
+const SE=1.5,NE=.67; /* Stärke des Typ-Effekts (Pokémon: 2 / 0.5). Hier sanfter, weil jeder Bot nur EINE Attacke hat */
+const CHART={Dampf:{Eisen:SE,Strom:NE},Eisen:{Strom:SE,Dampf:NE},Strom:{Dampf:SE,Eisen:NE}};
 const STAB=1.5;
 const typen=m=>CRE[m.i].t2?[CRE[m.i].t,CRE[m.i].t2]:[CRE[m.i].t];
 const eff=(at,d)=>typen(d).reduce((k,t)=>k*((CHART[at]||{})[t]??1),1);
 /* Grundschaden durch STAB geteilt: ein normaler Treffer bleibt so stark wie vorher */
 /* Level-Unterschied: gleiches Level = 1x, höheres Level macht deutlich mehr, niedrigeres deutlich weniger Schaden */
-const lvf=(a,d)=>Math.min(2.5,Math.max(.4,((a.lv+2)/(d.lv+2))**1.5));
+const lvf=(a,d)=>Math.min(2.5,Math.max(.4,((a.lv+2)/(d.lv+2))**2.5));
 function schaden(a,d){const mt=CRE[a.i].t,k=(typen(a).includes(mt)?STAB:1)*eff(mt,d);
  return k===0?0:Math.max(1,Math.round((15+a.lv)/STAB*k*lvf(a,d)*(.8+.2*(a.a||1))*(1.2-.2*(d.d||1))))}
 function wirkung(a,d){const e=eff(CRE[a.i].t,d);return e===0?` Es hat keine Wirkung auf ${CRE[d.i].n}...`:e>1?' Es ist sehr effektiv!':e<1?' Es ist nicht sehr effektiv...':''}
-function hit(a,d){const n=schaden(a,d);d.hp-=n;anim({mine:a===TEAM[0],hp:d.hp},520);return (n?`${CRE[a.i].n} trifft: ${n} Schaden!`:`${CRE[a.i].n} greift an.`)+wirkung(a,d)}
+function hit(a,d){const n=schaden(a,d)?Math.max(1,Math.round(schaden(a,d)*(.85+.15*Math.random()))):0;d.hp-=n;anim({mine:a===TEAM[0],hp:d.hp},520);return (n?`${CRE[a.i].n} trifft: ${n} Schaden!`:`${CRE[a.i].n} greift an.`)+wirkung(a,d)}
 const STATUS={Eisen:{n:'Panzerplatten',w:'d',v:.5,selbst:1,info:'Vert. +0.5'},Strom:{n:'Rostfunke',w:'d',v:-.5,selbst:0,info:'Gegner-Vert. -0.5'},Dampf:{n:'Überdruck',w:'a',v:.5,selbst:1,info:'Angriff +0.5'}};
 const neuWert=(a,d)=>{const q=STATUS[CRE[a.i].t],z=q.selbst?a:d,alt=z[q.w]||1;return{q,z,alt,neu:Math.max(.5,Math.min(2.5,alt+q.v))}};
 function status(a,d){const{q,z,alt,neu}=neuWert(a,d);z[q.w]=neu;
@@ -601,9 +602,9 @@ function besiegt(w,r){const n=TEAM.findIndex(m=>m.hp>0);
  heil();menu(r+' Dein Team ist außer Betrieb. Die Werkstatt hat es repariert.',[['Weiter']])}
 function gegner(w,t){const me=TEAM[0],x=neuWert(w,me),r=t+' '+(Math.random()<.3&&x.neu!==x.alt?status(w,me):hit(w,me));save();if(me.hp>0)return fight(w,r);besiegt(w,r)}
 function angriff(w){const me=TEAM[0],o={battle:true},t=hit(me,w);if(w.hp>0)return gegner(w,t);
- me.xp+=w.lv;let up='';if(me.xp>=me.lv*2){me.xp=0;me.lv++;me.hp+=4;up=` Level ${me.lv}!`}save();menu(t+` ${CRE[w.i].n} ist besiegt.`+up,[['Weiter',w.win]],o)}
+ me.xp+=w.lv;let up='';if(me.xp>=me.lv*2){me.xp=0;me.lv++;me.hp+=6;up=` Level ${me.lv}!`}save();menu(t+` ${CRE[w.i].n} ist besiegt.`+up,[['Weiter',w.win]],o)}
 function kampf(w){const me=TEAM[0],ty=CRE[me.i].t,q=STATUS[ty];
- menu('Welche Attacke?',[[`${{Dampf:'Dampfstoß',Strom:'Funkenschlag',Eisen:'Kolbenhieb'}[ty]}  ${schaden(me,w)} AP`,()=>angriff(w)],
+ menu('Welche Attacke?',[[`${{Dampf:'Dampfstoß',Strom:'Funkenschlag',Eisen:'Kolbenhieb'}[ty]}  ${schaden(me,w)} AP${eff(ty,w)>1?' ▲':eff(ty,w)<1?' ▼':''}`,()=>angriff(w)],
   [`${q.n}  ${q.info}`,()=>gegner(w,status(me,w))],['Zurück',()=>fight(w)]],{battle:true,cols:1})}
 function tasche(w,msg){const b=bag(),me=TEAM[0];
  menu(msg||'Tasche',[[`Fangkapsel x${b.cap}`,()=>{
