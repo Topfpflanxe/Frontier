@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Frontier: Messingzeit</title>
-<meta name="claude:search" content="Ein Pixel-Rollenspiel in der Draufsicht: Man läuft mit Pfeiltasten oder WASD über eine Steampunk-Welt mit Rundenkämpfen, Fang-System und Automaten-Kreaturen, mit hohem Gras, Teich, Häusern und Wegen. Animierter Spielercharakter, Rennen mit Shift, begehbare Innenräume: eigenes Haus mit zwei Etagen, Heilzentrum, Laden und Chronikhalle. Erinnert an klassische Handheld-Monsterfänger-Spiele.">
+<meta name="claude:search" content="Ein Pixel-Rollenspiel in der Draufsicht: Man läuft mit Pfeiltasten oder WASD über eine Steampunk-Welt mit Rundenkämpfen, Fang-System und Bots-Kreaturen, mit hohem Gras, Teich, Häusern und Wegen. Animierter Spielercharakter, Rennen mit Shift, begehbare Innenräume: eigenes Haus mit zwei Etagen, Heilzentrum, Laden und Chronikhalle. Erinnert an klassische Handheld-Monsterfänger-Spiele.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
@@ -43,6 +43,16 @@ body.touch{touch-action:none}body.touch #ui{display:flex}body.touch #hint{displa
 .b{width:64px;height:64px;border-radius:50%;background:#1d2b22;border:3px solid #e9e2c8;color:#e9e2c8;font-size:14px;display:flex;align-items:center;justify-content:center;touch-action:none}
 .b.on{background:#2a9d8f}
 @media (orientation:landscape){body.touch #ui{position:fixed;left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));max-width:none;padding:0 28px;pointer-events:none}body.touch #ui>*{pointer-events:auto;opacity:.8}}
+html,:root{padding:0}
+#stage{position:fixed;inset:0;overflow:hidden;box-shadow:none}
+#box{left:max(calc(var(--s)*8px),calc(50% - var(--s)*100px));right:max(calc(var(--s)*8px),calc(50% - var(--s)*100px));bottom:calc(var(--s)*8px + env(safe-area-inset-bottom,0px))}
+#area{top:calc(var(--s)*14px + env(safe-area-inset-top,0px))!important}
+#dexBtn,#snd{margin-top:env(safe-area-inset-top,0px);margin-right:env(safe-area-inset-right,0px)}
+#hint{position:fixed;left:0;right:0;bottom:8px;pointer-events:none;text-shadow:1px 1px 0 #000;animation:weg 1s 8s forwards}
+@keyframes weg{to{opacity:0;visibility:hidden}}
+#ui{position:fixed;left:0;right:0;margin:0 auto;bottom:max(12px,env(safe-area-inset-bottom));z-index:2}
+@media (orientation:portrait){body.touch #box{bottom:calc(190px + env(safe-area-inset-bottom,0px))}}
+@media (orientation:landscape){body.touch #box{left:max(185px,calc(50% - var(--s)*100px));right:max(185px,calc(50% - var(--s)*100px))}}
 </style>
 </head>
 <body>
@@ -221,6 +231,7 @@ const edge=(g,c1,c2,x,y,cond)=>{const [u,d,l,r]=cond;
  if(u){L(x,y,16,1);S(g,c2,x,y+1,16,1)}if(d){L(x,y+15,16,1);S(g,c2,x,y+14,16,1)}
  if(l){L(x,y,1,16);S(g,c2,x+1,y,1,16)}if(r){L(x+15,y,1,16);S(g,c2,x+14,y,1,16)}};
 function draw(t){
+ fit();
  const px=P.x+(P.tx-P.x)*P.prog,py=P.y+(P.ty-P.y)*P.prog;
  const cam=(p,m,v)=>m<=v?Math.round((m-v)/2):Math.round(Math.max(0,Math.min(m-v,p)));const cx=cam(px*T+8-VW/2,MW*T,VW),cy=cam(py*T+8-VH/2,MH*T,VH);
  const x0=cx/T|0,y0=cy/T|0,objs=[];
@@ -331,7 +342,7 @@ function show(k,x,y,d){const r=ROOMS[k];CUR=r;M=r.M;MW=r.MW;MH=r.MH;INT=true;P.x
 function banner(t){area.textContent=t;area.style.animation='none';void area.offsetWidth;area.style.animation=''}
 function go_in(k){const dx=P.x,dy=P.y,r=ROOMS[k],m=r.M[r.MH-1].indexOf('m');fdir=1;fcb=()=>{RET={x:dx,y:dy+1};show(k,m,r.MH-2,1)}}
 function enter(){if(P.x===94&&P.y===69)go_in('home');else say('Abgeschlossen. Hier wohnt jemand anderes.')}
-function door_b(){if(P.y===50)go_in(P.x===62?'heal':P.x===98?'shop':'hall');if(P.x===62&&TEAM.length){TEAM.forEach(m=>m.hp=maxhp(m));save();setTimeout(()=>say('Deine Automaten sind repariert und unter Dampf!'),500)}}
+function door_b(){if(P.y===50)go_in(P.x===62?'heal':P.x===98?'shop':'hall');if(P.x===62&&TEAM.length){heil();setTimeout(()=>say('Deine Bots sind repariert und unter Dampf!'),500)}}
 function stairs(){const k=CUR===ROOMS.home?'up':'home';fdir=1;fcb=()=>show(k,19,6,0)}
 function leave(){fdir=1;fcb=()=>{M=WM.M;MW=WM.MW;MH=WM.MH;INT=false;CUR=null;P.x=P.tx=RET.x;P.y=P.ty=RET.y;FOL.x=RET.x;FOL.y=RET.y;P.dir=0;P.moving=false;parts=[];banner('Kesselheim')}}
 function upd(dt){
@@ -353,8 +364,14 @@ function upd(dt){
   if(!P.moving)P.prog=0}}
 let last=0;function loop(ms){const dt=Math.min((ms-last)/1000,.05);last=ms;upd(dt);draw(ms/1000);requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
-function fit(){const tc=document.body.classList.contains('touch'),aw=innerWidth,ah=innerHeight-(tc?(innerWidth<=innerHeight?200:10):64);const dp=window.devicePixelRatio||1,s=Math.max(2,Math.floor(Math.min(aw/160,ah/144)*dp/2)*2)/dp;VW=160;VH=144;cv.width=VW*2;cv.height=VH*2;ctx.setTransform(2,0,0,2,0,0);ctx.imageSmoothingEnabled=false;
- cv.style.width=VW*s+'px';cv.style.height=VH*s+'px';document.documentElement.style.setProperty('--s',s)}
+let UI=2,ZOOM=2,FITKEY='';
+/* UI = Schriftgröße, ZOOM = Bildgröße; Räume werden so weit gezoomt, dass sie den Schirm füllen */
+function fit(){const st=document.getElementById('stage'),aw=st.clientWidth||innerWidth,ah=st.clientHeight||innerHeight,dp=window.devicePixelRatio||1;
+ UI=Math.max(2,Math.floor(Math.min(aw/160,ah/144)*dp/2)*2)/dp;
+ ZOOM=INT&&!BT?Math.max(UI,aw/(MW*T),ah/(MH*T)):UI;
+ const key=[aw,ah,dp,ZOOM].join();if(key===FITKEY)return;FITKEY=key;
+ VW=Math.ceil(aw/ZOOM);VH=Math.ceil(ah/ZOOM);cv.width=VW*2;cv.height=VH*2;ctx.setTransform(2,0,0,2,0,0);ctx.imageSmoothingEnabled=false;
+ cv.style.width=VW*ZOOM+'px';cv.style.height=VH*ZOOM+'px';document.documentElement.style.setProperty('--s',UI)}
 if(matchMedia('(pointer:coarse)').matches||'ontouchstart' in window)document.body.classList.add('touch');
 (()=>{const pad=document.getElementById('dpad'),bB=document.getElementById('bB'),bA=document.getElementById('bA');let cur=-1;
  const set=d=>{if(d===cur&&(d<0||held.includes(d)))return;if(cur>=0){const i=held.indexOf(cur);if(i>=0)held.splice(i,1)}cur=d;if(d>=0){if(!held.includes(d))held.push(d);tapDir=d}pad.dataset.d=d};
@@ -502,7 +519,7 @@ function critter(c){const B=BODIES[c.b],oy=16-B.r.length,G=Array.from({length:16
  const cn=document.createElement('canvas');cn.width=cn.height=16;const g=cn.getContext('2d');
  G.forEach((row,y)=>row.forEach((ch,x)=>{if(ch!=='.'){g.fillStyle=pal[ch];g.fillRect(x,y,1,1)}}));return cn}
 const NAMES='Kesselwelpe,Voltmaus,Nietenbär,Rußkater,Spulchen,Bolzigel,Ventilurch,Funkenfuchs,Ambossling,Qualmkröte,Drahtaal,Schraubkäfer,Zischling,Blitzrabe,Kurbelox,Pfeifdrache,Teslamotte,Zahnwolf,Dampfwal,Uhrwerkeule'.split(',');
-const CRE=DATA.map((a,i)=>({n:NAMES[i],t:['Dampf','Strom','Eisen'][i%3],b:a[2],c1:['#b87333','#c9a03c','#7d8490'][i%3],c4:['#e8f0f0','#68f0e0','#e8573c'][i%3],f:a[5],d:['Läuft mit heißem Kesseldruck.','Speichert Strom in Kupferspulen.','Aus genieteten Platten gebaut.'][i%3]}));CRE[0].n='Pip';CRE.forEach((c,i)=>c.cv=robot(c,i));
+const CRE=DATA.map((a,i)=>({n:NAMES[i],t:['Dampf','Strom','Eisen'][i%3],b:a[2],c1:['#b87333','#c9a03c','#7d8490'][i%3],c4:['#e8f0f0','#68f0e0','#e8573c'][i%3],f:a[5],d:['Läuft mit heißem Kesseldruck.','Speichert Strom in Kupferspulen.','Aus genieteten Platten gebaut.'][i%3]}));CRE.forEach((c,i)=>c.cv=robot(c,i));
 function robot(c,i){const cn=document.createElement('canvas');cn.width=cn.height=48;const g=cn.getContext('2d'),m=c.c1,h=shd(m,1.35),hh=shd(m,1.7),d=shd(m,.68),dd=shd(m,.45),e=c.c4,K='#1c120e';
  const R=(c,x,y,w,v)=>S(g,c,x*2,y*2,w*2,v*2),D=(x,y,r,c)=>disc(g,x*2,y*2,r,c);
  const rr=(x,y,w,v,r,c)=>{for(let j=0;j<v;j++){const q=Math.min(j,v-1-j),n=q<r?Math.round(r-Math.sqrt(r*r-(r-q-.5)**2)):0;S(g,c,x+n,y+j,w-2*n,1)}};
@@ -532,42 +549,84 @@ setInterval(()=>{const f=TUNE[step++%16];if(f&&!(MENU&&MENU.battle))beep(f,.22,.
 ['pointerdown','keydown'].forEach(e=>addEventListener(e,()=>{if(!AC)try{AC=new AudioContext()}catch(_){}},true));
 function menu(text,opts,o={}){const wait=BT?BT.until-performance.now():0;
  if(wait>0){lock=true;MENU={busy:true,opts:[]};box.style.display='none';setTimeout(()=>{MENU=null;menu(text,opts,o)},wait);return}
- if(!o.battle)BT=null;box.style.fontSize=o.battle?'calc(var(--s)*5px)':'';box.style.lineHeight=o.battle?'1.5':'';box.style.padding=o.battle?'calc(var(--s)*3px)':'';MENU={opts,battle:o.battle};MSEL=0;lock=true;held.length=0;box.style.display='block';
+ if(!o.battle)BT=null;box.style.fontSize=o.battle?'calc(var(--s)*5px)':'';box.style.lineHeight=o.battle?'1.5':'';box.style.padding=o.battle?'calc(var(--s)*3px)':'';MENU={opts,battle:o.battle,cols:o.cols||1};MSEL=0;lock=true;held.length=0;box.style.display='block';
  box.innerHTML=(o.img?`<div style="display:flex;justify-content:space-between">${o.img}</div>`:'')+'<div></div><div></div>';
  const t=box.children[box.children.length-2],l=box.lastChild;let i=0;clearInterval(typer);
  typer=setInterval(()=>{t.textContent=text.slice(0,++i);if(i%3==0)beep(660,.03,.02);if(i>=text.length)clearInterval(typer)},22);
- opts.forEach((p,j)=>{const d=document.createElement('div');d.textContent=p[0];d.style.cursor='pointer';d.onpointerdown=e=>{e.stopPropagation();pick(j)};l.appendChild(d)});if(o.battle){box.lastChild.style.cssText='display:grid;grid-template-columns:1fr 1fr'}mark()}
-function mark(){[...box.lastChild.children].forEach((d,j)=>d.textContent=(j===MSEL?'▶':' ')+MENU.opts[j][0])}
+ opts.forEach((p,j)=>{const d=document.createElement('div');d.textContent=p[0];d.style.cursor='pointer';d.onpointerdown=e=>{e.stopPropagation();pick(j)};l.appendChild(d)});if(o.battle){box.lastChild.style.cssText=`display:grid;grid-template-columns:repeat(${MENU.cols},1fr)`}mark()}
+function mark(){[...box.lastChild.children].forEach((d,j)=>{const p=MENU.opts[j];d.textContent=p[0];if(p[2])d.insertAdjacentHTML('afterbegin',p[2]);d.prepend(j===MSEL?'▶':' ')})}
 function pick(j){if(MENU.busy)return;const f=MENU.opts[j][1];beep(880,.08);MENU=null;clearInterval(typer);box.style.display='none';lock=false;f&&f();if(!MENU)BT=null}
 addEventListener('keydown',e=>{if(!MENU)return;e.stopImmediatePropagation();e.preventDefault();const c=e.code,n=MENU.opts.length;
- if(c==='ArrowDown'||c==='KeyS')MSEL=(MSEL+1)%n;else if(c==='ArrowUp'||c==='KeyW')MSEL=(MSEL+n-1)%n;else if(c==='Enter'||c==='Space'||c==='KeyZ'){if(!e.repeat)pick(MSEL);return}if(n)mark()},true);
+ const k=MENU.cols||1,back=MENU.opts.findIndex(p=>p[0]==='Zurück');
+ if((c==='Escape'||c==='Backspace'||c==='KeyX')&&back>=0){pick(back);return}
+ if(c==='ArrowDown'||c==='KeyS')MSEL=(MSEL+k)%n;else if(c==='ArrowUp'||c==='KeyW')MSEL=(MSEL+n-k)%n;else if(c==='ArrowRight'||c==='KeyD')MSEL=(MSEL+1)%n;else if(c==='ArrowLeft'||c==='KeyA')MSEL=(MSEL+n-1)%n;else if(c==='Enter'||c==='Space'||c==='KeyZ'){if(!e.repeat)pick(MSEL);return}if(n)mark()},true);
 const maxhp=m=>18+m.lv*4;
 const mon=(i,lv)=>{const m={i,lv,xp:0};m.hp=maxhp(m);return m};
 const save=()=>{try{localStorage.setItem('messing4',JSON.stringify({TEAM,Q}))}catch(_){}};
 const pic=(m,flip)=>`<div>${CRE[m.i].n} L${m.lv}<br>KP ${Math.max(0,m.hp)}/${maxhp(m)}<br><img src="${CRE[m.i].cv.toDataURL()}" style="width:calc(var(--s)*32px);image-rendering:pixelated${flip?';transform:scaleX(-1)':''}"></div>`;
 const BEATS={Dampf:'Eisen',Eisen:'Strom',Strom:'Dampf'};
 function hit(a,d,pow){const x=CRE[a.i].t,y=CRE[d.i].t,k=BEATS[x]===y?1.6:BEATS[y]===x?.6:1;const n=Math.max(1,Math.round((pow+a.lv*1.3)*k*(.85+Math.random()*.3)));d.hp-=n;anim({mine:a===TEAM[0],hp:d.hp},520);return `${CRE[a.i].n} trifft: ${n} Schaden!`+(k>1?' Sehr effektiv!':k<1?' Kaum Wirkung.':'')}
-function fight(w,msg){const me=TEAM[0],o={battle:true};if(!BT||BT.w!==w){const n=performance.now();BT={w,t0:n,until:n+1100,q:[],hp:[me.hp,w.hp]}}if(BT.me!==me){BT.me=me;BT.hp[0]=me.hp}
- const after=t=>{let r=t+' '+hit(w,me,3);if(me.hp>0)return fight(w,r);
-  const n=TEAM.findIndex(m=>m.hp>0);if(n>0){[TEAM[0],TEAM[n]]=[TEAM[n],TEAM[0]];return fight(w,r+` Los, ${CRE[TEAM[0].i].n}!`)}
-  TEAM.forEach(m=>m.hp=maxhp(m));save();menu(r+' Dein Team ist außer Betrieb. Die Werkstatt hat es repariert.',[['Weiter']])};
- const atk=(pow,miss)=>()=>{if(Math.random()<miss)return after('Daneben!');const t=hit(me,w,pow);if(w.hp>0)return after(t);
-  me.xp+=w.lv;let up='';if(me.xp>=me.lv*2){me.xp=0;me.lv++;me.hp+=4;up=` Level ${me.lv}!`}save();menu(t+` ${CRE[w.i].n} ist besiegt.`+up,[['Weiter',w.win]],o)};
- menu(msg,[[{Dampf:'Dampfstoß',Strom:'Funkenschlag',Eisen:'Kolbenhieb'}[CRE[me.i].t],atk(5,.05)],['Überdruck',atk(9,.35)],
-  ['Fangkapsel',()=>{if(Math.random()<.9-.7*w.hp/maxhp(w)){anim({ball:1,ok:1},1700);TEAM.push(w);save();menu(`Klack! ${CRE[w.i].n} gehört jetzt dir.`,[['Weiter']],o)}else{anim({ball:1},1500);after('Die Kapsel springt auf!')}}],
-  ['Team wechseln',()=>{const n=TEAM.findIndex((m,j)=>j&&m.hp>0);if(n<0)return fight(w,'Niemand sonst ist bereit.');TEAM.push(TEAM.shift());while(TEAM[0].hp<=0)TEAM.push(TEAM.shift());after(`Los, ${CRE[TEAM[0].i].n}!`)}],
-  ['Flucht',()=>menu('Du bist im Dampf verschwunden.',[['Weiter']])]].filter((x,i)=>!w.tr||i<2||i===3),o)}
+/* ===== Kampf: Kampf / Tasche / Wechsel / Flucht ===== */
+const FLUCHT_TREFFER=.3,APMAX=[25,8];
+const bag=()=>Q.bag||(Q.bag={cap:5,trank:3});
+const ap=m=>m.ap||(m.ap=[...APMAX]);
+const heil=()=>{TEAM.forEach(m=>{m.hp=maxhp(m);m.ap=[...APMAX]});Q.bag={cap:Math.max(5,bag().cap),trank:Math.max(3,bag().trank)};save()};
+/* Messing-Fangkapsel im Spielstil */
+const CAP=(()=>{const n=document.createElement('canvas');n.width=13;n.height=17;const g=n.getContext('2d'),R=(c,x,y,w,h)=>S(g,c,x,y,w,h),K='#2b1d14';
+ R(K,5,0,3,3);R('#d9a23c',6,1,1,2);R(K,3,2,7,1);R(K,2,3,9,1);R(K,1,4,11,10);R(K,2,14,9,1);R(K,3,15,7,1);
+ R('#d9a23c',3,3,7,1);R('#d9a23c',2,4,9,3);R('#fff3a0',3,4,2,2);R('#b87333',2,11,9,3);R('#b87333',3,14,7,1);R('#8a5426',9,11,2,3);
+ R('#4a4f5a',1,7,11,4);R('#8a909c',1,7,11,1);R(K,4,6,5,6);R('#68f0e0',5,7,3,4);R('#fff',5,7,1,2);
+ [2,10].forEach(x=>R('#f4e6c4',x,9,1,1));return n})();
+const CAPIMG=`<img src="${CAP.toDataURL()}" style="height:2em;vertical-align:middle;image-rendering:pixelated"> `;
+function besiegt(w,r){const n=TEAM.findIndex(m=>m.hp>0);
+ if(n>=0){[TEAM[0],TEAM[n]]=[TEAM[n],TEAM[0]];return fight(w,r+` Los, ${CRE[TEAM[0].i].n}!`)}
+ heil();menu(r+' Dein Team ist außer Betrieb. Die Werkstatt hat es repariert.',[['Weiter']])}
+function gegner(w,t){const me=TEAM[0],r=t+' '+hit(w,me,3);save();if(me.hp>0)return fight(w,r);besiegt(w,r)}
+function angriff(w,k){const me=TEAM[0],o={battle:true};
+ if(k>=0){if(ap(me)[k]<1)return kampf(w,'Keine AP mehr!');me.ap[k]--}
+ if(Math.random()<[.05,.35][k]||0)return gegner(w,'Daneben!');
+ const t=hit(me,w,k<0?2:[5,9][k]);if(w.hp>0)return gegner(w,t);
+ me.xp+=w.lv;let up='';if(me.xp>=me.lv*2){me.xp=0;me.lv++;me.hp+=4;up=` Level ${me.lv}!`}save();menu(t+` ${CRE[w.i].n} ist besiegt.`+up,[['Weiter',w.win]],o)}
+function kampf(w,msg){const me=TEAM[0],a=ap(me),n=[{Dampf:'Dampfstoß',Strom:'Funkenschlag',Eisen:'Kolbenhieb'}[CRE[me.i].t],'Überdruck'];
+ const opts=n.map((x,k)=>[`${x}  AP ${a[k]}/${APMAX[k]}`,()=>angriff(w,k)]);
+ if(!a[0]&&!a[1])opts.push(['Notstoß',()=>angriff(w,-1)]);
+ opts.push(['Zurück',()=>fight(w)]);menu(msg||'Welche Attacke?',opts,{battle:true,cols:1})}
+function tasche(w,msg){const b=bag(),me=TEAM[0];
+ menu(msg||'Tasche',[[`Fangkapsel x${b.cap}`,()=>{
+   if(w.tr)return tasche(w,'Fremde Bots kann man nicht fangen.');
+   if(!b.cap)return tasche(w,'Keine Kapseln mehr. Die Werkstatt füllt sie auf.');
+   b.cap--;
+   if(Math.random()<.9-.7*w.hp/maxhp(w)){anim({ball:1,ok:1},1700);TEAM.push(w);save();menu(`Klack! ${CRE[w.i].n} gehört jetzt dir.`,[['Weiter']],{battle:true})}
+   else{anim({ball:1},1500);gegner(w,'Die Kapsel springt auf!')}},CAPIMG],
+  [`Heiltrank x${b.trank}`,()=>{
+   if(!b.trank)return tasche(w,'Keine Heiltränke mehr.');
+   if(me.hp>=maxhp(me))return tasche(w,`${CRE[me.i].n} hat schon volle KP.`);
+   b.trank--;me.hp=Math.min(maxhp(me),me.hp+20);if(BT)BT.hp[0]=me.hp;gegner(w,`${CRE[me.i].n} wird geheilt.`)}],
+  ['Zurück',()=>fight(w)]],{battle:true,cols:1})}
+function wechsel(w,page=0){const l=TEAM.map((m,j)=>j).filter(j=>j&&TEAM[j].hp>0);
+ if(!l.length)return fight(w,'Kein anderer Bot ist bereit.');
+ const opts=l.slice(page*3,page*3+3).map(j=>{const m=TEAM[j];return[`${CRE[m.i].n} L${m.lv} KP ${m.hp}/${maxhp(m)}`,()=>{
+   [TEAM[0],TEAM[j]]=[TEAM[j],TEAM[0]];if(BT){BT.me=TEAM[0];BT.hp[0]=TEAM[0].hp}gegner(w,`Los, ${CRE[TEAM[0].i].n}!`)}]});
+ if(l.length>3)opts.push(['Mehr',()=>wechsel(w,(page+1)%Math.ceil(l.length/3))]);
+ opts.push(['Zurück',()=>fight(w)]);menu('Wen schickst du los?',opts,{battle:true,cols:1})}
+function flucht(w){if(w.tr)return fight(w,'Aus diesem Duell kannst du nicht fliehen.');
+ let t='Du bist im Dampf verschwunden.';
+ if(Math.random()<FLUCHT_TREFFER){const me=TEAM[0];t=hit(w,me,3)+' '+t;
+  if(me.hp<=0){const n=TEAM.findIndex(m=>m.hp>0);if(n>=0)[TEAM[0],TEAM[n]]=[TEAM[n],TEAM[0]];else{heil();t+=' Die Werkstatt hat dein Team repariert.'}}save()}
+ menu(t,[['Weiter']],{battle:true})}
+function fight(w,msg){const me=TEAM[0];if(!BT||BT.w!==w){const n=performance.now();BT={w,t0:n,until:n+1100,q:[],hp:[me.hp,w.hp]}}if(BT.me!==me){BT.me=me;BT.hp[0]=me.hp}
+ menu(msg||`Was soll ${CRE[me.i].n} tun?`,[['Kampf',()=>kampf(w)],['Tasche',()=>tasche(w)],['Wechsel',()=>wechsel(w)],['Flucht',()=>flucht(w)]],{battle:true,cols:2})}
 function showWild(){if(!TEAM.length)return menu('Ohne Bot ist das zu gefährlich!',[['Weiter']]);const w=mon(Math.random()*CRE.length|0,Math.max(2,TEAM[0].lv+(Math.random()*3|0)-2));fight(w,`Ein wilder ${CRE[w.i].n} rattert aus dem Dampf!`)}
 var Q={r:[],end:0};
 const seq=(a,fn)=>{const m=a[0].match(/^#(\w+) (.*)/);CARD=m?m[1]:null;menu(m?m[2]:a[0],[['Weiter',()=>{CARD=null;a.length>1?seq(a.slice(1),fn):fn&&fn()}]])};
 function intro(){seq(['KRACH! Etwas schlägt durch dein Dach. Es ist 23:40 Uhr.','Ein kleiner Bot rappelt sich auf. In seiner Klappe steckt ein halb verbrannter Zettel.',
- '#note „…morgen um Mitternacht sprenge ich den Großen Kessel. Bis dahin bin ich längst fort.“','Der Bot heißt PIP. Er hat den Saboteur gesehen, aber sein Speicher ist beschädigt.','Finde drei Beweise und bring sie zu Richterin Aldine in der Chronikhalle.'],()=>{TEAM=[mon(0,5)];save()})}
+ '#note „…morgen um Mitternacht sprenge ich den Großen Kessel. Bis dahin bin ich längst fort.“',`Der Bot heißt ${CRE[Q.s].n.toUpperCase()}. Er hat den Saboteur gesehen, aber sein Speicher ist beschädigt.`,'Finde drei Beweise und bring sie zu Richterin Aldine in der Chronikhalle.'],()=>{TEAM=[mon(Q.s,5)];save()})}
 const CLUE=['#key Beweis: Die Kesseltür war nicht aufgebrochen. Der Täter hat einen Generalschlüssel. Davon gibt es zwei: Bolte und der Bürgermeister.',
  '#ticket Beweis: Für heute Nacht ist ein einzelner Platz im Luftschiff gebucht. Bar bezahlt, ohne Namen.','#glove Beweis: Der Täter trug makellos weiße Handschuhe. Kein Tropfen Öl daran.'];
 function story(n){if(n.judge){if(Q.end)return seq([n.name+': Der Fall ist abgeschlossen.']);
   if(Q.r.length<3)return seq([`${n.name}: Ohne drei Beweise klage ich niemanden an. Du hast ${Q.r.length}.`]);
   const wrong=()=>{Q.w=(Q.w||0)+1;if(Q.w>1)return end('Wieder der Falsche. Um Mitternacht erlischt Kesselheim im Donner. Ein Luftschiff gleitet davon.');save();seq([n.name+': Das passt nicht zu den Beweisen. Noch ein Fehler, und es ist zu spät.'])};
-  return menu(n.name+': Wen klagst du an?',[['Erfinder Bolte',wrong],['Bäckerin Rita',wrong],['Bürgermeister Kurt',()=>seq(['Kurt zieht langsam seine weißen Handschuhe aus. „Diese Stadt war schon lange kaputt.“'],()=>{const w=mon(17,Math.max(7,TEAM[0].lv));w.tr=1;w.win=()=>end('Kurts Bot fällt. Das Ticket flattert zu Boden. Der Kessel pfeift weiter, und Pip schläft auf deiner Schulter.');fight(w,'Kurt hetzt seinen Zahnwolf auf dich!')})]])}
+  return menu(n.name+': Wen klagst du an?',[['Erfinder Bolte',wrong],['Bäckerin Rita',wrong],['Bürgermeister Kurt',()=>seq(['Kurt zieht langsam seine weißen Handschuhe aus. „Diese Stadt war schon lange kaputt.“'],()=>{const w=mon(17,Math.max(7,TEAM[0].lv));w.tr=1;w.win=()=>end('Kurts Bot fällt. Das Ticket flattert zu Boden. Der Kessel pfeift weiter, und '+CRE[Q.s||0].n+' schläft auf deiner Schulter.');fight(w,'Kurt hetzt seinen Zahnwolf auf dich!')})]])}
  if(Q.r.includes(n.cog))return seq([CLUE[n.cog]]);
  seq([n.name+': Beweise? An Fremde? Zeig erst, dass dein Bot dich beschützen kann.'],()=>{const w=mon([2,9,18][n.cog],4+Q.r.length*2);w.tr=1;w.win=()=>{Q.r.push(n.cog);save();seq([CLUE[n.cog]])};fight(w,`${n.name} schickt ${CRE[w.i].n}!`)})}
 const end=t=>{Q.end=1;save();seq([t,'ENDE'])};
@@ -596,9 +655,10 @@ const GL={};'A25755 B65656 C34443 D65556 E74647 F74644 G34553 H55755 I72227 J111
 function pxt(c,t,x,y){[...t.replace(/ß/g,'ss').toUpperCase()].forEach((ch,i)=>{const um='ÄÖÜ'.indexOf(ch),b=GL[um<0?ch:'AOU'[um]];if(!b)return;const X=x+i*4;if(um>=0){S(c,'#2b1d14',X,y-2,1,1);S(c,'#2b1d14',X+2,y-2,1,1)}for(let r=0;r<5;r++)for(let k=0;k<3;k++)if(+b[r]&(4>>k))S(c,'#2b1d14',X+k,y+r,1,1)})}
 const oval=(c,x,y,rx,ry)=>{for(let j=-ry;j<=ry;j++){const w=Math.round(rx*Math.sqrt(1-(j/(ry+.5))**2));S(c,j<0?'#7d5d42':'#5e4330',Math.round(x-w),y+j,w*2,1)}};
 function drawBattle(){const n=performance.now(),e=n-BT.t0,c=ctx;
- if(e<450){for(let i=0;i<9;i++){const w=Math.min(VW,e/450*VW*1.3-i*4);if(w>0)S(c,'#160f0c',i%2?VW-w:0,i*16,w,16)}return}
- const k=Math.min(1,(e-450)/550),sl=(1-k)*(1-k)*VW;
- S(c,'#e6d3a8',0,0,VW,VH);for(let y=0;y<60;y+=8)S(c,'#d8c094',0,y,VW,3);S(c,'#8a6a48',0,60,VW,84);
+ if(e<450){for(let i=0;i*16<VH;i++){const w=Math.min(VW,e/450*(VW*1.3+VH/4)-i*4);if(w>0)S(c,'#160f0c',i%2?VW-w:0,i*16,w,16)}return}
+ const tp=document.body.classList.contains('touch')&&innerHeight>innerWidth,frei=VH-(tp?190/ZOOM:0),z=Math.max(1,Math.floor(Math.min(VW/160,frei/144)*2)/2),ox=Math.round((VW-160*z)/2),oy=Math.max(0,Math.round((frei-144*z)/4));
+ const k=Math.min(1,(e-450)/550),sl=(1-k)*(1-k)*VW/z;
+ S(c,'#e6d3a8',0,0,VW,VH);for(let y=0;y<oy+60*z;y+=8*z)S(c,'#d8c094',0,y,VW,3*z);S(c,'#8a6a48',0,oy+60*z,VW,VH);c.save();c.translate(ox,oy);c.scale(z,z);
  [[20,9],[140,14],[82,2]].forEach(([x,r],i)=>{c.save();c.translate(x,22);c.rotate((i%2?-1:1)*n/1400);for(let j=0;j<8;j++){c.rotate(Math.PI/4);S(c,'#c4a574',-2,-r-4,4,6)}disc(c,0,0,r,'#c4a574');c.restore()});
  oval(c,124+sl,50,27,7);oval(c,44-sl,82,31,8);
  let off=[0,0],hide=[0,0],flash=[0,0],shake=0,ball=null;
@@ -611,7 +671,7 @@ function drawBattle(){const n=performance.now(),e=n-BT.t0,c=ctx;
   c.save();c.translate(x+shake*(i?1:-1)+(i?0:z),y+bob+(dead?z*.7:0));if(!i)c.scale(-1,1);c.drawImage(img,0,0,z,dead?z*.3:z);c.restore()});
  [[BT.me,88,58,0],[BT.w,4,4,1]].forEach(([m,x,y,i])=>{S(c,'#2b1d14',x-1,y-1,70,22);S(c,'#f7f2e1',x,y,68,20);pxt(c,CRE[m.i].n+' L'+m.lv,x+3,y+4);
   const q=Math.max(0,BT.hp[i])/maxhp(m);m['bar']=(m.bar??q)+(q-(m.bar??q))*.12;S(c,'#2b1d14',x+3,y+12,62,5);S(c,m.bar>.5?'#4cae50':m.bar>.2?'#e0a020':'#d8402c',x+4,y+13,60*m.bar,3)});
- if(ball){const[x,y,w]=ball;disc(c,x+w,y,6,'#2b1d14');disc(c,x+w,y,5,'#c9a03c');S(c,'#2b1d14',x+w-5,y,11,1);disc(c,x+w,y,1,'#68f0e0')}}
+ if(ball){const[x,y,w]=ball;c.save();c.translate(x+w,y);c.rotate(w*.12);c.drawImage(CAP,-6.5,-8.5);c.restore()}c.restore()}
 /* ---------- NPCs ---------- */
 const look=(k,hat)=>{const o={};for(const key in SP){const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');g.drawImage(SP[key],0,0);
  const d=g.getImageData?g.getImageData(0,0,16,16):null;if(d){const a=d.data;for(let i=0;i<a.length;i+=4){const[r,G,b]=[a[i],a[i+1],a[i+2]];if(r+G+b<150||(r>180&&G>120&&r>b*1.3))continue;const v=[r,G,b];a[i]=v[k%3];a[i+1]=v[(k+1+(k>2))%3];a[i+2]=v[(k+2-(k>2))%3]}g.putImageData(d,0,0)}
@@ -665,18 +725,18 @@ function mini(x,y,i,f,mv,mirror){const c=CRE[i],m=c.c1,h=shd(m,1.45),d=shd(m,.6)
  else if(k===3){for(let j=3;j>0;j--){const w=mv?Math.round(Math.sin(f*Math.PI/2+j*1.7)*1.6):0;B(1+j*3.5|0,10+w,4,4,j%2?d:m)}const w=mv?f&1:0;B(1,6+w,6,6);eye(2,8+w);R('#d8402c',-2,11+w,3,1)}
  else{B(1,11,14,4,d);for(let j=0;j<4;j++)R(h,2+(j*4+(mv?4-f:0))%13,13,2,1);B(3,6-bob,11,4);B(6,2-bob,6,4);B(0,3-bob,5,2,d);eye(8,3-bob)}}
 function drawPal(cx,cy,py,after,t){if(!TEAM.length&&!PALON)return;const q=P.moving?P.prog:0,x=FOL.x+(P.x-FOL.x)*q,y=FOL.y+(P.y-FOL.y)*q;
- if(after!==(y>py))return;if(P.x!==FOL.x)flip=P.x>FOL.x;const i=TEAM.length?TEAM[0].i:0,f=Math.floor(t*(P.moving?11:4))&3,X=x*T-cx,Y=y*T-cy;
+ if(after!==(y>py))return;if(P.x!==FOL.x)flip=P.x>FOL.x;const i=TEAM.length?TEAM[0].i:Q.s||0,f=Math.floor(t*(P.moving?11:4))&3,X=x*T-cx,Y=y*T-cy;
  S(ctx,'rgba(0,0,0,.28)',X+3,Y+14,10,1.5);mini(X+3,Y+(i%5===2?2:5),i,f,P.moving,flip)}
 function hole(){const g=ROOMS.up.img.getContext('2d');
  [[96,2,20,24],[90,8,32,12],[100,0,10,30]].forEach(r=>S(g,'#1c120e',...r));S(g,'#1d2850',99,7,14,13);S(g,'#fff3a0',102,10,1,1);S(g,'#fff3a0',109,15,1,1);
  [[86,6,6,2],[120,20,5,2],[92,27,9,2]].forEach(r=>S(g,'#c4894a',...r));
  for(let i=0;i<22;i++){const x=78+rnd(i*3)*48|0,y=120+rnd(i*7)*30|0;S(g,'#3a2416',x,y+1,5,2);S(g,i%3?'#c4894a':'#dc5a40',x,y,5,2)}}
-function crash(){MENU={busy:true,opts:[]};lock=true;P.dir=3;CUT={t0:performance.now()};beep(1400,.9,.03);
+function crash(){Q.s=Math.random()*CRE.length|0;MENU={busy:true,opts:[]};lock=true;P.dir=3;CUT={t0:performance.now()};beep(1400,.9,.03);
  setTimeout(()=>{CUT.hit=1;hole();PALON=true;FOL.x=6;FOL.y=8;[90,70,55].forEach((f,i)=>setTimeout(()=>beep(f,.35,.12),i*70));flash.classList.add('on');
   cv.animate&&cv.animate([0,9,-8,6,-4,2,0].map(v=>({transform:`translate(${v}px,${-v/2}px)`})),{duration:600})},1300);
  setTimeout(()=>{CUT=null;MENU=null;flash.classList.remove('on');intro()},3200)}
 function fx(cx,cy){if(CUT){const e=(performance.now()-CUT.t0)/1000,X=6*T-cx,Y=8*T-cy;ctx.fillStyle='rgba(10,14,50,.45)';ctx.fillRect(0,0,VW,VH);
-  if(e<1.3){const k=(e/1.3)**2,y=-40+(Y+31)*k;for(let i=1;i<9;i++)disc(ctx,X+8+i*3|0,y+8-i*7|0,Math.max(1,6-i*.6)|0,i%2?'#ff9a3c':'#ffe27a');mini(X+3,y+5,0,Math.floor(e*16)&3,true,false)}
+  if(e<1.3){const k=(e/1.3)**2,y=-40+(Y+31)*k;for(let i=1;i<9;i++)disc(ctx,X+8+i*3|0,y+8-i*7|0,Math.max(1,6-i*.6)|0,i%2?'#ff9a3c':'#ffe27a');mini(X+3,y+5,Q.s,Math.floor(e*16)&3,true,false)}
   else{const a=e-1.3;for(let i=0;i<26;i++){const an=rnd(i)*6.3,v=20+rnd(i+5)*50,d=Math.min(a,.7);S(ctx,i%3?'#c4894a':'#dc5a40',X+8+Math.cos(an)*v*d,Y+8+Math.sin(an)*v*d*.6-Math.sin(d/.7*Math.PI)*14,3,2)}
    for(let i=0;i<6;i++){const f=(a*.6+i/6)%1;ctx.fillStyle=`rgba(210,200,190,${.55*(1-f)})`;ctx.fillRect(X+rnd(i)*16-3,Y+4-f*30,4+f*7,4+f*7)}
    S(ctx,'#f7f2e1',P.x*T-cx+4,P.y*T-cy-15,8,11);S(ctx,'#d8402c',P.x*T-cx+7,P.y*T-cy-13,2,5);S(ctx,'#d8402c',P.x*T-cx+7,P.y*T-cy-7,2,2)}}
@@ -698,7 +758,7 @@ addEventListener('keydown',e=>{const on=dex.classList.contains('on');
  else if(e.code==='ArrowLeft'||e.code==='KeyA')showDex((sel+19)%20);
  else if(e.code==='ArrowDown'||e.code==='KeyS')showDex((sel+5)%20);
  else if(e.code==='ArrowUp'||e.code==='KeyW')showDex((sel+15)%20)},true);
-addEventListener('resize',fit);fit();
+addEventListener('resize',fit);addEventListener('orientationchange',fit);fit();
 </script>
 </body>
 </html>
