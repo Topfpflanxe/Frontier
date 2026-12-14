@@ -59,7 +59,7 @@ html,:root{padding:0}
 <div id="stage"><canvas id="c"></canvas><div id="area">Kesselheim</div><div id="box"></div><div id="flash"></div><button id="dexBtn">DEX</button></div>
 <div id="hint">Pfeiltasten / WASD: laufen &nbsp; Shift: rennen &nbsp; P: Dex &nbsp; Enter: weiter</div>
 <div id="ui"><div id="dpad" data-d="-1"><i>▲</i><i>▼</i><i>◀</i><i>▶</i></div><div id="bs"><div class="b" id="bB">B</div><div class="b" id="bA">A</div></div></div>
-<div id="dex"><div id="dexp"><div id="dexh"><span>KREATUREN-DEX</span><button id="dexX">X</button></div><div id="dexg"></div><div id="dexd"></div></div></div>
+<div id="dex"><div id="dexp"><div id="dexh"><span>KREATUREN-DEX</span><span><button id="dexR">Reset</button> <button id="dexX">X</button></span></div><div id="dexg"></div><div id="dexd"></div></div></div>
 <script>
 const T=16;let VW=320,VH=208,MW=80,MH=60;
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');cv.width=VW;cv.height=VH;
@@ -539,7 +539,7 @@ function robot(c,i){const cn=document.createElement('canvas');cn.width=cn.height
 const dex=document.getElementById('dex'),dg=document.getElementById('dexg'),dd=document.getElementById('dexd');let sel=0;
 CRE.forEach((c,i)=>{const cn=document.createElement('canvas');cn.width=cn.height=48;cn.getContext('2d').drawImage(c.cv,0,0);cn.onclick=()=>showDex(i);dg.appendChild(cn)});
 function showDex(i){sel=i;[...dg.children].forEach((e,j)=>e.classList.toggle('sel',j===i));const c=CRE[i];
- dd.innerHTML=`<canvas width=48 height=48></canvas><div><div>Nr. ${String(i+1).padStart(3,'0')}</div><div>${c.n}</div><b style='background:${TC[c.t]}'>${c.t}</b><div>${c.d}</div></div>`;dd.firstChild.getContext('2d').drawImage(c.cv,0,0)}
+ dd.innerHTML=`<canvas width=48 height=48></canvas><div><div>Nr. ${String(i+1).padStart(3,'0')}</div><div>${c.n}</div>${typen({i}).map(t=>`<b style='background:${TC[t]}'>${t}</b>`).join(' ')}<div>${c.d}</div></div>`;dd.firstChild.getContext('2d').drawImage(c.cv,0,0)}
 function openDex(o){if(o&&(box.style.display==='block'||fdir))return;dex.classList.toggle('on',o);if(o){held.length=0;lock=true;showDex(sel)}else lock=false}
 /* ===== Messingzeit: Menüs, Kampf, Ton ===== */
 let MENU=null,MSEL=0,TEAM=[],typer=0,AC=null,MUTE=false;
@@ -560,17 +560,33 @@ addEventListener('keydown',e=>{if(!MENU)return;e.stopImmediatePropagation();e.pr
  const k=MENU.cols||1,back=MENU.opts.findIndex(p=>p[0]==='Zurück');
  if((c==='Escape'||c==='Backspace'||c==='KeyX')&&back>=0){pick(back);return}
  if(c==='ArrowDown'||c==='KeyS')MSEL=(MSEL+k)%n;else if(c==='ArrowUp'||c==='KeyW')MSEL=(MSEL+n-k)%n;else if(c==='ArrowRight'||c==='KeyD')MSEL=(MSEL+1)%n;else if(c==='ArrowLeft'||c==='KeyA')MSEL=(MSEL+n-1)%n;else if(c==='Enter'||c==='Space'||c==='KeyZ'){if(!e.repeat)pick(MSEL);return}if(n)mark()},true);
-const maxhp=m=>18+m.lv*4;
+const maxhp=m=>80+m.lv*4;
 const mon=(i,lv)=>{const m={i,lv,xp:0};m.hp=maxhp(m);return m};
 const save=()=>{try{localStorage.setItem('messing4',JSON.stringify({TEAM,Q}))}catch(_){}};
-const pic=(m,flip)=>`<div>${CRE[m.i].n} L${m.lv}<br>KP ${Math.max(0,m.hp)}/${maxhp(m)}<br><img src="${CRE[m.i].cv.toDataURL()}" style="width:calc(var(--s)*32px);image-rendering:pixelated${flip?';transform:scaleX(-1)':''}"></div>`;
-const BEATS={Dampf:'Eisen',Eisen:'Strom',Strom:'Dampf'};
-function hit(a,d,pow){const x=CRE[a.i].t,y=CRE[d.i].t,k=BEATS[x]===y?1.6:BEATS[y]===x?.6:1;const n=Math.max(1,Math.round((pow+a.lv*1.3)*k*(.85+Math.random()*.3)));d.hp-=n;anim({mine:a===TEAM[0],hp:d.hp},520);return `${CRE[a.i].n} trifft: ${n} Schaden!`+(k>1?' Sehr effektiv!':k<1?' Kaum Wirkung.':'')}
+const pic=(m,flip)=>`<div>${CRE[m.i].n} L${m.lv} ${typen(m).map(t=>`<span style="font-size:.7em;color:${TC[t]}">${t}</span>`).join(' ')}<br>KP ${Math.max(0,m.hp)}/${maxhp(m)}<br><img src="${CRE[m.i].cv.toDataURL()}" style="width:calc(var(--s)*32px);image-rendering:pixelated${flip?';transform:scaleX(-1)':''}"></div>`;
+/* ===== Typ-System nach Pokémon-Vorbild =====
+   Tabelle: CHART[Angriffstyp][Verteidigertyp] = Multiplikator (fehlt = 1x).
+   2x sehr effektiv, 0.5x nicht sehr effektiv, 0x keine Wirkung.
+   Hat der Verteidiger zwei Typen (t2), werden beide Multiplikatoren malgenommen (4x / 0.25x).
+   STAB: passt der Typ der Attacke zu einem Typ des Angreifers, gibt es 1.5x. */
+const CHART={Dampf:{Eisen:2,Strom:.5},Eisen:{Strom:2,Dampf:.5},Strom:{Dampf:2,Eisen:.5}};
+const STAB=1.5;
+const typen=m=>CRE[m.i].t2?[CRE[m.i].t,CRE[m.i].t2]:[CRE[m.i].t];
+const eff=(at,d)=>typen(d).reduce((k,t)=>k*((CHART[at]||{})[t]??1),1);
+/* Grundschaden durch STAB geteilt: ein normaler Treffer bleibt so stark wie vorher */
+function schaden(a,d){const mt=CRE[a.i].t,k=(typen(a).includes(mt)?STAB:1)*eff(mt,d);
+ return k===0?0:Math.max(1,Math.round((15+a.lv)/STAB*k*(.8+.2*(a.a||1))*(1.2-.2*(d.d||1))))}
+function wirkung(a,d){const e=eff(CRE[a.i].t,d);return e===0?` Es hat keine Wirkung auf ${CRE[d.i].n}...`:e>1?' Es ist sehr effektiv!':e<1?' Es ist nicht sehr effektiv...':''}
+function hit(a,d){const n=schaden(a,d);d.hp-=n;anim({mine:a===TEAM[0],hp:d.hp},520);return (n?`${CRE[a.i].n} trifft: ${n} Schaden!`:`${CRE[a.i].n} greift an.`)+wirkung(a,d)}
+const STATUS={Eisen:{n:'Panzerplatten',w:'d',v:.5,selbst:1,info:'Vert. +0.5'},Strom:{n:'Rostfunke',w:'d',v:-.5,selbst:0,info:'Gegner-Vert. -0.5'},Dampf:{n:'Überdruck',w:'a',v:.5,selbst:1,info:'Angriff +0.5'}};
+const neuWert=(a,d)=>{const q=STATUS[CRE[a.i].t],z=q.selbst?a:d,alt=z[q.w]||1;return{q,z,alt,neu:Math.max(.5,Math.min(2.5,alt+q.v))}};
+function status(a,d){const{q,z,alt,neu}=neuWert(a,d);z[q.w]=neu;
+ return `${CRE[a.i].n} nutzt ${q.n}! `+(neu===alt?'Mehr geht nicht.':`${q.w==='d'?'Verteidigung':'Angriff'} von ${CRE[z.i].n}: ${neu}.`)}
+const frisch=m=>{m.a=1;m.d=1};
 /* ===== Kampf: Kampf / Tasche / Wechsel / Flucht ===== */
-const FLUCHT_TREFFER=.3,APMAX=[25,8];
+const FLUCHT_TREFFER=.3;
 const bag=()=>Q.bag||(Q.bag={cap:5,trank:3});
-const ap=m=>m.ap||(m.ap=[...APMAX]);
-const heil=()=>{TEAM.forEach(m=>{m.hp=maxhp(m);m.ap=[...APMAX]});Q.bag={cap:Math.max(5,bag().cap),trank:Math.max(3,bag().trank)};save()};
+const heil=()=>{TEAM.forEach(m=>{m.hp=maxhp(m)});Q.bag={cap:Math.max(5,bag().cap),trank:Math.max(3,bag().trank)};save()};
 /* Messing-Fangkapsel im Spielstil */
 const CAP=(()=>{const n=document.createElement('canvas');n.width=13;n.height=17;const g=n.getContext('2d'),R=(c,x,y,w,h)=>S(g,c,x,y,w,h),K='#2b1d14';
  R(K,5,0,3,3);R('#d9a23c',6,1,1,2);R(K,3,2,7,1);R(K,2,3,9,1);R(K,1,4,11,10);R(K,2,14,9,1);R(K,3,15,7,1);
@@ -581,16 +597,12 @@ const CAPIMG=`<img src="${CAP.toDataURL()}" style="height:2em;vertical-align:mid
 function besiegt(w,r){const n=TEAM.findIndex(m=>m.hp>0);
  if(n>=0){[TEAM[0],TEAM[n]]=[TEAM[n],TEAM[0]];return fight(w,r+` Los, ${CRE[TEAM[0].i].n}!`)}
  heil();menu(r+' Dein Team ist außer Betrieb. Die Werkstatt hat es repariert.',[['Weiter']])}
-function gegner(w,t){const me=TEAM[0],r=t+' '+hit(w,me,3);save();if(me.hp>0)return fight(w,r);besiegt(w,r)}
-function angriff(w,k){const me=TEAM[0],o={battle:true};
- if(k>=0){if(ap(me)[k]<1)return kampf(w,'Keine AP mehr!');me.ap[k]--}
- if(Math.random()<[.05,.35][k]||0)return gegner(w,'Daneben!');
- const t=hit(me,w,k<0?2:[5,9][k]);if(w.hp>0)return gegner(w,t);
+function gegner(w,t){const me=TEAM[0],x=neuWert(w,me),r=t+' '+(Math.random()<.3&&x.neu!==x.alt?status(w,me):hit(w,me));save();if(me.hp>0)return fight(w,r);besiegt(w,r)}
+function angriff(w){const me=TEAM[0],o={battle:true},t=hit(me,w);if(w.hp>0)return gegner(w,t);
  me.xp+=w.lv;let up='';if(me.xp>=me.lv*2){me.xp=0;me.lv++;me.hp+=4;up=` Level ${me.lv}!`}save();menu(t+` ${CRE[w.i].n} ist besiegt.`+up,[['Weiter',w.win]],o)}
-function kampf(w,msg){const me=TEAM[0],a=ap(me),n=[{Dampf:'Dampfstoß',Strom:'Funkenschlag',Eisen:'Kolbenhieb'}[CRE[me.i].t],'Überdruck'];
- const opts=n.map((x,k)=>[`${x}  AP ${a[k]}/${APMAX[k]}`,()=>angriff(w,k)]);
- if(!a[0]&&!a[1])opts.push(['Notstoß',()=>angriff(w,-1)]);
- opts.push(['Zurück',()=>fight(w)]);menu(msg||'Welche Attacke?',opts,{battle:true,cols:1})}
+function kampf(w){const me=TEAM[0],ty=CRE[me.i].t,q=STATUS[ty];
+ menu('Welche Attacke?',[[`${{Dampf:'Dampfstoß',Strom:'Funkenschlag',Eisen:'Kolbenhieb'}[ty]}  ${schaden(me,w)} AP`,()=>angriff(w)],
+  [`${q.n}  ${q.info}`,()=>gegner(w,status(me,w))],['Zurück',()=>fight(w)]],{battle:true,cols:1})}
 function tasche(w,msg){const b=bag(),me=TEAM[0];
  menu(msg||'Tasche',[[`Fangkapsel x${b.cap}`,()=>{
    if(w.tr)return tasche(w,'Fremde Bots kann man nicht fangen.');
@@ -601,20 +613,20 @@ function tasche(w,msg){const b=bag(),me=TEAM[0];
   [`Heiltrank x${b.trank}`,()=>{
    if(!b.trank)return tasche(w,'Keine Heiltränke mehr.');
    if(me.hp>=maxhp(me))return tasche(w,`${CRE[me.i].n} hat schon volle KP.`);
-   b.trank--;me.hp=Math.min(maxhp(me),me.hp+20);if(BT)BT.hp[0]=me.hp;gegner(w,`${CRE[me.i].n} wird geheilt.`)}],
+   b.trank--;me.hp=Math.min(maxhp(me),me.hp+40);if(BT)BT.hp[0]=me.hp;gegner(w,`${CRE[me.i].n} wird geheilt.`)}],
   ['Zurück',()=>fight(w)]],{battle:true,cols:1})}
 function wechsel(w,page=0){const l=TEAM.map((m,j)=>j).filter(j=>j&&TEAM[j].hp>0);
  if(!l.length)return fight(w,'Kein anderer Bot ist bereit.');
  const opts=l.slice(page*3,page*3+3).map(j=>{const m=TEAM[j];return[`${CRE[m.i].n} L${m.lv} KP ${m.hp}/${maxhp(m)}`,()=>{
-   [TEAM[0],TEAM[j]]=[TEAM[j],TEAM[0]];if(BT){BT.me=TEAM[0];BT.hp[0]=TEAM[0].hp}gegner(w,`Los, ${CRE[TEAM[0].i].n}!`)}]});
+   [TEAM[0],TEAM[j]]=[TEAM[j],TEAM[0]];frisch(TEAM[0]);if(BT){BT.me=TEAM[0];BT.hp[0]=TEAM[0].hp}gegner(w,`Los, ${CRE[TEAM[0].i].n}!`)}]});
  if(l.length>3)opts.push(['Mehr',()=>wechsel(w,(page+1)%Math.ceil(l.length/3))]);
  opts.push(['Zurück',()=>fight(w)]);menu('Wen schickst du los?',opts,{battle:true,cols:1})}
 function flucht(w){if(w.tr)return fight(w,'Aus diesem Duell kannst du nicht fliehen.');
  let t='Du bist im Dampf verschwunden.';
- if(Math.random()<FLUCHT_TREFFER){const me=TEAM[0];t=hit(w,me,3)+' '+t;
+ if(Math.random()<FLUCHT_TREFFER){const me=TEAM[0];t=hit(w,me)+' '+t;
   if(me.hp<=0){const n=TEAM.findIndex(m=>m.hp>0);if(n>=0)[TEAM[0],TEAM[n]]=[TEAM[n],TEAM[0]];else{heil();t+=' Die Werkstatt hat dein Team repariert.'}}save()}
  menu(t,[['Weiter']],{battle:true})}
-function fight(w,msg){const me=TEAM[0];if(!BT||BT.w!==w){const n=performance.now();BT={w,t0:n,until:n+1100,q:[],hp:[me.hp,w.hp]}}if(BT.me!==me){BT.me=me;BT.hp[0]=me.hp}
+function fight(w,msg){const me=TEAM[0];if(!BT||BT.w!==w){const n=performance.now();[...TEAM,w].forEach(frisch);BT={w,t0:n,until:n+1100,q:[],hp:[me.hp,w.hp]}}if(BT.me!==me){BT.me=me;BT.hp[0]=me.hp}
  menu(msg||`Was soll ${CRE[me.i].n} tun?`,[['Kampf',()=>kampf(w)],['Tasche',()=>tasche(w)],['Wechsel',()=>wechsel(w)],['Flucht',()=>flucht(w)]],{battle:true,cols:2})}
 function showWild(){if(!TEAM.length)return menu('Ohne Bot ist das zu gefährlich!',[['Weiter']]);const w=mon(Math.random()*CRE.length|0,Math.max(2,TEAM[0].lv+(Math.random()*3|0)-2));fight(w,`Ein wilder ${CRE[w.i].n} rattert aus dem Dampf!`)}
 var Q={r:[],end:0};
@@ -669,8 +681,8 @@ function drawBattle(){const n=performance.now(),e=n-BT.t0,c=ctx;
  [[BT.me,20-sl+off[0],36,48,0],[BT.w,100+sl+off[1],6,48,1]].forEach(([m,x,y,z,i])=>{
   const dead=BT.hp[i]<=0;if(hide[i]||flash[i])return;const bob=Math.sin(n/260+i*2)*1.5|0,img=CRE[m.i].cv;
   c.save();c.translate(x+shake*(i?1:-1)+(i?0:z),y+bob+(dead?z*.7:0));if(!i)c.scale(-1,1);c.drawImage(img,0,0,z,dead?z*.3:z);c.restore()});
- [[BT.me,88,58,0],[BT.w,4,4,1]].forEach(([m,x,y,i])=>{S(c,'#2b1d14',x-1,y-1,70,22);S(c,'#f7f2e1',x,y,68,20);pxt(c,CRE[m.i].n+' L'+m.lv,x+3,y+4);
-  const q=Math.max(0,BT.hp[i])/maxhp(m);m['bar']=(m.bar??q)+(q-(m.bar??q))*.12;S(c,'#2b1d14',x+3,y+12,62,5);S(c,m.bar>.5?'#4cae50':m.bar>.2?'#e0a020':'#d8402c',x+4,y+13,60*m.bar,3)});
+ GL['.']='00002';[[BT.me,88,56,0],[BT.w,4,4,1]].forEach(([m,x,y,i])=>{S(c,'#2b1d14',x-1,y-1,70,30);S(c,'#f7f2e1',x,y,68,28);pxt(c,CRE[m.i].n+' L'+m.lv,x+3,y+4);
+  const q=Math.max(0,BT.hp[i])/maxhp(m);m['bar']=(m.bar??q)+(q-(m.bar??q))*.12;S(c,'#2b1d14',x+3,y+12,62,5);S(c,m.bar>.5?'#4cae50':m.bar>.2?'#e0a020':'#d8402c',x+4,y+13,60*m.bar,3);pxt(c,`KP${Math.max(0,BT.hp[i])} A${m.a||1} V${m.d||1}`,x+3,y+20)});
  if(ball){const[x,y,w]=ball;c.save();c.translate(x+w,y);c.rotate(w*.12);c.drawImage(CAP,-6.5,-8.5);c.restore()}c.restore()}
 /* ---------- NPCs ---------- */
 const look=(k,hat)=>{const o={};for(const key in SP){const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');g.drawImage(SP[key],0,0);
@@ -748,6 +760,7 @@ function fx(cx,cy){if(CUT){const e=(performance.now()-CUT.t0)/1000,X=6*T-cx,Y=8*
 /* Start im eigenen Zimmer */
 RET={x:94,y:70};show('up',4,8,0);
 if(TEAM.length)hole();else menu('FRONTIER: Die Nacht, in der es krachte.',[['Start',crash]]);
+{const b=document.getElementById('dexR');let t=0;b.onclick=()=>{if(!t){b.textContent='Wirklich?';t=setTimeout(()=>{t=0;b.textContent='Reset'},3000);return}try{localStorage.removeItem('messing4')}catch(_){}location.reload()}}
 document.getElementById('dexBtn').addEventListener('click',()=>openDex(true));
 document.getElementById('dexX').addEventListener('click',()=>openDex(false));
 addEventListener('keydown',e=>{const on=dex.classList.contains('on');
