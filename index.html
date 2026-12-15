@@ -70,12 +70,22 @@ body #box.bat.list{top:calc(var(--by)*1px + var(--bz)*88px)!important;height:cal
 .bat img{height:1.4em!important}
 .bat .nx{position:absolute;right:calc(var(--bz)*4px);bottom:calc(var(--bz)*2px);font-style:normal;animation:bl .6s steps(2) infinite}
 @keyframes bl{50%{opacity:0}}
+#pause{position:fixed;inset:0;background:rgba(8,14,10,.78);display:none;align-items:center;justify-content:center;z-index:6}
+#pause.on{display:flex}
+#pp{width:min(340px,88vw);background:#1d2b22;border:3px solid #e9e2c8;padding:16px;box-sizing:border-box;line-height:1.6;text-align:center}
+#pp h2{font:inherit;font-size:14px;margin:0 0 12px;color:#f2c230}
+#pp button{display:block;width:100%;font:inherit;font-size:11px;color:#e9e2c8;background:#2c4034;border:2px solid #3b5446;padding:10px;margin:6px 0;text-align:left;box-sizing:border-box}
+#pp button.sel{border-color:#f2a33a;background:#34503f}
+#pp small{display:block;margin-top:10px;font-size:8px;opacity:.6}
+body.paused *{cursor:auto!important}
+body.paused #pp button{cursor:pointer!important}
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="c"></canvas><div id="area">Kesselheim</div><div id="box"></div><div id="flash"></div><button id="dexBtn">DEX</button></div>
-<div id="hint">WASD: laufen &nbsp; Shift: rennen &nbsp; Pfeiltasten: Menü &nbsp; Enter: wählen &nbsp; P: Dex</div>
+<div id="hint">WASD: laufen &nbsp; Shift: rennen &nbsp; Pfeiltasten: Menü &nbsp; Enter: wählen &nbsp; Esc: Pause &nbsp; P: Dex</div>
 <div id="ui"><div id="dpad" data-d="-1"><i>▲</i><i>▼</i><i>◀</i><i>▶</i></div><div id="bs"><div class="b" id="bB">B</div><div class="b" id="bA">A</div></div></div>
+<div id="pause"><div id="pp"><h2>PAUSE</h2><div id="pl"></div><small>Esc: weiter · Pfeile + Enter oder Maus</small></div></div>
 <div id="dex"><div id="dexp"><div id="dexh"><span>KREATUREN-DEX <small style="opacity:.6;font-size:7px">Pfeile · Esc · R: Reset</small></span><span><button id="dexR">Reset</button> <button id="dexX">X</button></span></div><div id="dexg"></div><div id="dexd"></div></div></div>
 <script>
 const T=16;let VW=320,VH=208,MW=80,MH=60;
@@ -232,9 +242,9 @@ addEventListener('blur',()=>{held.length=0;run=false});
 
 function tryMove(d){P.dir=d;const nx=P.x+DIRS[d][0],ny=P.y+DIRS[d][1];
  if(SOLID.has(at(nx,ny)))return;P.tx=nx;P.ty=ny;P.moving=true;P.prog=0}
-function arrive(){
+function arrive(){if(cool>0)cool--;
  if(at(P.x,P.y)==='g'){for(let i=0;i<6;i++)parts.push({x:P.x*T+8,y:P.y*T+12,vx:(Math.random()-.5)*40,vy:-Math.random()*30-8,l:.45});
-  if(ENCOUNTERS&&TEAM.length&&Math.random()<.14){lock=true;held.length=0;flash.classList.remove('on');void flash.offsetWidth;flash.classList.add('on');
+  if(ENCOUNTERS&&alive()&&!cool&&Math.random()<ENC_CHANCE){cool=COOL_STEPS;lock=true;held.length=0;flash.classList.remove('on');void flash.offsetWidth;flash.classList.add('on');
    setTimeout(()=>{box.style.display='block';showWild()},700)}}}
 function update(dt){
  if(P.moving){P.prog+=dt*(run?8:4.5);if(P.prog>=1){P.x=P.tx;P.y=P.ty;P.moving=false;P.prog=0;P.step++;arrive()}}
@@ -278,7 +288,8 @@ function draw(t){
  const gr=ctx.createRadialGradient(VW/2,VH/2,Math.min(VW,VH)*.4,VW/2,VH/2,Math.hypot(VW,VH)*.55);gr.addColorStop(0,'rgba(255,214,140,.06)');gr.addColorStop(1,'rgba(10,20,30,.38)');
  ctx.fillStyle=gr;ctx.fillRect(0,0,VW,VH);if(fade>0){ctx.fillStyle='rgba(6,10,8,'+fade+')';ctx.fillRect(0,0,VW,VH)}fx(cx,cy);if(BT)drawBattle()}
 
-const ENCOUNTERS=true;let tapDir=-1,fade=0,fdir=0,fcb=null,INT=false,RET=null,CUR=null;
+const ENCOUNTERS=true;let cool=0;const ENC_CHANCE=.04,COOL_STEPS=12; /* Chance pro Grasfeld; danach 12 Schritte Ruhe */
+let tapDir=-1,fade=0,fdir=0,fcb=null,INT=false,RET=null,CUR=null;
 const WM={M,MW,MH};
 /* ===== Innenräume ===== */
 const DK='#2b2028',WD='#9a6232',WL='#c4894a',WHT='#f4f1e6',GRY='#9aa7b6';
@@ -379,7 +390,7 @@ function upd(dt){
    if(fdir||lock){P.prog=0;break}
    const n=want();if(n>=0)go(n)}
   if(!P.moving)P.prog=0}}
-let last=0;function loop(ms){const dt=Math.min((ms-last)/1000,.05);last=ms;upd(dt);draw(ms/1000);requestAnimationFrame(loop)}
+var PAUSED=false;let last=0,pt=0;function loop(ms){const dt=Math.min((ms-last)/1000,.05);last=ms;if(!PAUSED){upd(dt);pt=ms/1000}draw(pt);requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 let UI=2,ZOOM=2,FITKEY='';
 /* UI = Schriftgröße, ZOOM = Bildgröße; Räume werden so weit gezoomt, dass sie den Schirm füllen */
@@ -556,10 +567,10 @@ const dex=document.getElementById('dex'),dg=document.getElementById('dexg'),dd=d
 CRE.forEach((c,i)=>{const cn=document.createElement('canvas');cn.width=cn.height=48;cn.getContext('2d').drawImage(c.cv,0,0);dg.appendChild(cn)});
 function showDex(i){sel=i;[...dg.children].forEach((e,j)=>e.classList.toggle('sel',j===i));const c=CRE[i];
  dd.innerHTML=`<canvas width=48 height=48></canvas><div><div>Nr. ${String(i+1).padStart(3,'0')}</div><div>${c.n}</div><div>${c.d}</div></div>`;dd.firstChild.getContext('2d').drawImage(c.cv,0,0)}
-function openDex(o){if(o&&(MENU||box.style.display==='block'||box.style.display==='flex'||fdir))return;dex.classList.toggle('on',o);if(o){held.length=0;lock=true;showDex(sel)}else lock=false}
+function openDex(o){if(PAUSED)return;if(o&&(MENU||box.style.display==='block'||box.style.display==='flex'||fdir))return;dex.classList.toggle('on',o);if(o){held.length=0;lock=true;showDex(sel)}else lock=false}
 /* ===== Messingzeit: Menüs, Kampf, Ton ===== */
 let MENU=null,MSEL=0,TEAM=[],typer=0,AC=null,MUTE=false;
-function beep(f,d,v=.04){if(!AC||MUTE)return;const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}
+function beep(f,d,v=.04){if(!AC||MUTE||PAUSED)return;const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}
 const TUNE=[220,0,262,330,0,294,262,0,196,0,247,294,0,262,247,0];let step=0;
 setInterval(()=>{const f=TUNE[step++%16];if(f&&!(MENU&&MENU.battle))beep(f,.22,.015);else if(MENU&&MENU.battle)beep(110+(step%4)*55,.1,.02)},240);
 ['pointerdown','keydown'].forEach(e=>addEventListener(e,()=>{if(!AC)try{AC=new AudioContext()}catch(_){}},true));
@@ -595,18 +606,23 @@ const pic=(m,flip)=>`<div>${CRE[m.i].n} L${m.lv}<br>HP ${Math.max(0,m.hp)}/${max
 /* ===== Kein Typ-System mehr =====
    Jeder Bot hat dieselben 4 Attacken. Balancing kommt später. */
 const MAXAP=[25,10,10,10];
-const ST=[{n:'Panzerung',w:'d',v:.5,selbst:1,info:'Vert. +0.5'},{n:'Überdruck',w:'a',v:.5,selbst:1,info:'Angriff +0.5'},{n:'Rostfunke',w:'d',v:-.5,selbst:0,info:'Gegner Vert. -0.5'}];
+const ST=[{n:'Panzerung',w:'d',v:.5,selbst:1,info:'Eigene Vert. steigt'},{n:'Überdruck',w:'a',v:.5,selbst:1,info:'Eigener Angriff steigt'},{n:'Rostfunke',w:'d',v:-.5,selbst:0,info:'Gegner Vert. sinkt'}];
 /* Level-Unterschied: gleiches Level = 1x, höheres Level macht deutlich mehr, niedrigeres deutlich weniger Schaden */
 const lvf=(a,d)=>Math.min(2.5,Math.max(.4,((a.lv+2)/(d.lv+2))**2.5));
 const schaden=(a,d)=>Math.max(1,Math.round((15+a.lv)*lvf(a,d)*(.8+.2*(a.a||1))*(1.2-.2*(d.d||1))));
 function hit(a,d){const n=Math.max(1,Math.round(schaden(a,d)*(.85+.15*Math.random())));d.hp-=n;anim({mine:a===TEAM[0],hp:d.hp},520);return `${CRE[a.i].n} trifft: ${n} Schaden!`}
 const neuWert=(a,d,q)=>{const z=q.selbst?a:d,alt=z[q.w]||1;return{q,z,alt,neu:Math.max(.5,Math.min(2.5,alt+q.v))}};
 function status(a,d,q){const{z,alt,neu}=neuWert(a,d,q);z[q.w]=neu;
- return `${CRE[a.i].n} nutzt ${q.n}! `+(neu===alt?'Mehr geht nicht.':`${q.w==='d'?'Verteidigung':'Angriff'} von ${CRE[z.i].n}: ${neu}.`)}
+ return `${CRE[a.i].n} nutzt ${q.n}! `+(neu===alt?(q.v>0?'Mehr geht nicht.':'Weniger geht nicht.'):`${q.w==='d'?'Verteidigung':'Angriff'} von ${CRE[z.i].n} ${q.v>0?'steigt':'sinkt'}!`)}
 const frisch=m=>{m.a=1;m.d=1};
+/* Lebende Bots gehen voll geheilt in jeden Kampf; besiegte bleiben besiegt bis zur Werkstatt */
+const alive=()=>TEAM.some(m=>m.hp>0);
+function bereit(){const n=TEAM.findIndex(m=>m.hp>0);if(n<0)return false;if(n>0)[TEAM[0],TEAM[n]]=[TEAM[n],TEAM[0]];TEAM.forEach(m=>{if(m.hp>0)m.hp=maxhp(m)});return true}
+const LV_ALLE=10; /* ab diesem Level kennt ein Bot alle Attacken */
+const known=m=>{if(m.mv===undefined)m.mv=Math.random()*3|0;return m.lv>=LV_ALLE?[0,1,2]:[m.mv]};
 const apOf=m=>m.ap||(m.ap=[...MAXAP]);
 /* AP verbrauchen; sind alle leer, geht der Rammstoß trotzdem (Verzweiflung) */
-const nutze=(m,j)=>{const a=apOf(m);if(a[j]>0){a[j]--;return true}return j===0&&!a.some(v=>v>0)};
+const nutze=(m,j)=>{const a=apOf(m);if(a[j]>0){a[j]--;return true}return j===0&&[0,...known(m).map(k=>k+1)].every(i=>a[i]<=0)};
 /* ===== Kampf: Kampf / Tasche / Wechsel / Flucht ===== */
 const FLUCHT_TREFFER=.3;
 const bag=()=>Q.bag||(Q.bag={cap:5,trank:3});
@@ -620,14 +636,14 @@ const CAP=(()=>{const n=document.createElement('canvas');n.width=13;n.height=17;
 const CAPIMG=`<img src="${CAP.toDataURL()}" style="height:2em;vertical-align:middle;image-rendering:pixelated"> `;
 function besiegt(w,r){const n=TEAM.findIndex(m=>m.hp>0);
  if(n>=0){[TEAM[0],TEAM[n]]=[TEAM[n],TEAM[0]];return fight(w,r+` Los, ${CRE[TEAM[0].i].n}!`)}
- heil();menu(r+' Dein Team ist außer Betrieb. Die Werkstatt hat es repariert.',[['Weiter']])}
-function gegner(w,t){const me=TEAM[0],q=ST[Math.random()*3|0],x=neuWert(w,me,q),r=t+' '+(Math.random()<.3&&x.neu!==x.alt?status(w,me,q):hit(w,me));save();if(me.hp>0)return fight(w,r);besiegt(w,r)}
+ menu(r+' Dein Team ist außer Betrieb. Bring es zur Werkstatt.',[['Weiter']])}
+function gegner(w,t){const me=TEAM[0],q=ST[known(w)[Math.random()*known(w).length|0]],x=neuWert(w,me,q),r=t+' '+(Math.random()<.3&&x.neu!==x.alt?status(w,me,q):hit(w,me));save();if(me.hp>0)return fight(w,r);besiegt(w,r)}
 function angriff(w){const me=TEAM[0],o={battle:true},t=hit(me,w);if(w.hp>0)return gegner(w,t);
  me.xp+=w.lv;let up='';if(me.xp>=me.lv*2){me.xp=0;me.lv++;me.hp+=6;up=` Level ${me.lv}!`}save();menu(t+` ${CRE[w.i].n} ist besiegt.`+up,[['Weiter',w.win]],o)}
 function kampf(w){const me=TEAM[0],a=apOf(me);
- const mv=[['Rammstoß',()=>angriff(w),`Kraft ${schaden(me,w)}`],...ST.map(q=>[q.n,()=>gegner(w,status(me,w,q)),q.info])];
- menu('',mv.map(([n,f],j)=>[n,()=>{if(!nutze(me,j))return fight(w,'Keine AP mehr für diese Attacke!');f()}]),
-  {battle:true,layout:'moves',cols:2,back:()=>fight(w),info:j=>`<div>AP ${a[j]}/${MAXAP[j]}</div><div class="ef">${mv[j][2]}</div>`})}
+ const mv=[['Rammstoß',()=>angriff(w),`Kraft ${schaden(me,w)}`,0],...known(me).map(k=>[ST[k].n,()=>gegner(w,status(me,w,ST[k])),ST[k].info,k+1])];
+ menu('',mv.map(([n,f,,j])=>[n,()=>{if(!nutze(me,j))return fight(w,'Keine AP mehr für diese Attacke!');f()}]),
+  {battle:true,layout:'moves',cols:2,back:()=>fight(w),info:i=>`<div>AP ${a[mv[i][3]]}/${MAXAP[mv[i][3]]}</div><div class="ef">${mv[i][2]}</div>`})}
 function tasche(w,msg){const b=bag(),me=TEAM[0];
  menu(msg||'Tasche',[[`Fangkapsel x${b.cap}`,()=>{
    if(w.tr)return tasche(w,'Fremde Bots kann man nicht fangen.');
@@ -649,9 +665,9 @@ function wechsel(w,page=0){const l=TEAM.map((m,j)=>j).filter(j=>j&&TEAM[j].hp>0)
 function flucht(w){if(w.tr)return fight(w,'Aus diesem Duell kannst du nicht fliehen.');
  let t='Du bist im Dampf verschwunden.';
  if(Math.random()<FLUCHT_TREFFER){const me=TEAM[0];t=hit(w,me)+' '+t;
-  if(me.hp<=0){const n=TEAM.findIndex(m=>m.hp>0);if(n>=0)[TEAM[0],TEAM[n]]=[TEAM[n],TEAM[0]];else{heil();t+=' Die Werkstatt hat dein Team repariert.'}}save()}
+  if(me.hp<=0){const n=TEAM.findIndex(m=>m.hp>0);if(n>=0)[TEAM[0],TEAM[n]]=[TEAM[n],TEAM[0]];else t+=' Dein Team ist außer Betrieb. Bring es zur Werkstatt.'}save()}
  menu(t,[['Weiter']],{battle:true})}
-function fight(w,msg){const me=TEAM[0];if(!BT||BT.w!==w){const n=performance.now();[...TEAM,w].forEach(m=>{frisch(m);m.ap=[...MAXAP]});BT={w,t0:n,until:n+1100,q:[],hp:[me.hp,w.hp]}}if(BT.me!==me){BT.me=me;BT.hp[0]=me.hp}
+function fight(w,msg){if(!BT||BT.w!==w){if(!bereit())return menu('Kein Bot ist einsatzbereit. Die Werkstatt repariert dein Team.',[['Weiter']])}const me=TEAM[0];if(!BT||BT.w!==w){const n=performance.now();[...TEAM,w].forEach(m=>{frisch(m);m.ap=[...MAXAP]});BT={w,t0:n,until:n+1100,q:[],hp:[me.hp,w.hp]}}if(BT.me!==me){BT.me=me;BT.hp[0]=me.hp}
  if(msg)return menu(msg,[['Weiter',()=>fight(w)]],{battle:true});
  menu(`Was soll ${CRE[me.i].n} tun?`,[['Kampf',()=>kampf(w)],['Tasche',()=>tasche(w)],['Wechsel',()=>wechsel(w)],['Flucht',()=>flucht(w)]],{battle:true,cols:2})}
 function showWild(){if(!TEAM.length)return menu('Ohne Bot ist das zu gefährlich!',[['Weiter']]);const w=mon(Math.random()*CRE.length|0,Math.max(2,TEAM[0].lv+(Math.random()*3|0)-2));fight(w,`Ein wilder ${CRE[w.i].n} rattert aus dem Dampf!`)}
@@ -668,7 +684,7 @@ function story(n){if(n.judge){if(Q.end)return seq([n.name+': Der Fall ist abgesc
  if(Q.r.includes(n.cog))return seq([CLUE[n.cog]]);
  seq([n.name+': Beweise? An Fremde? Zeig erst, dass dein Bot dich beschützen kann.'],()=>{const w=mon([2,9,18][n.cog],4+Q.r.length*2);w.tr=1;w.win=()=>{Q.r.push(n.cog);save();seq([CLUE[n.cog]])};fight(w,`${n.name} schickt ${CRE[w.i].n}!`)})}
 const end=t=>{Q.end=1;save();seq([t,'ENDE'])};
-function goal(){return Q.end?'Stadt erkunden':Q.r.length<3?`Beweise ${Q.r.length}/3`:'Zur Richterin'}
+function goal(){if(TEAM.length&&!alive())return 'Zur Werkstatt';return Q.end?'Stadt erkunden':Q.r.length<3?`Beweise ${Q.r.length}/3`:'Zur Richterin'}
 const marked=n=>!Q.end&&(n.judge?Q.r.length===3:n.cog!==undefined&&!Q.r.includes(n.cog));
 {const q=document.createElement('div');q.style.cssText='position:absolute;left:calc(var(--s)*2px);top:calc(var(--s)*2px);font-size:calc(var(--s)*4px);line-height:1.4;background:#1d2b22;color:#f2c230;padding:calc(var(--s)*2px);pointer-events:none';document.getElementById('stage').appendChild(q);
  setInterval(()=>{['dexBtn','snd','area'].forEach(i=>{const el=document.getElementById(i);if(el)el.style.visibility=BT?'hidden':''});q.textContent='Ziel: '+goal();q.style.display=BT?'none':''},300);document.getElementById('area').style.top='calc(var(--s)*14px)'}
@@ -682,7 +698,7 @@ function grade(c){const g=c.getContext('2d'),d=g.getImageData(0,0,c.width,c.heig
 /* Schornsteine mit Dampf */
 BLD.forEach(b=>{const c=cvs(b.w,b.h+2,g=>{g.drawImage(b.img,0,32);[10,b.w*T-20].forEach(x=>{if(b.n==='Brunnen')return;S(g,'#3a2a22',x,18,10,28);S(g,'#b87333',x+2,20,6,26);S(g,'#d9a23c',x-1,18,12,4)})});b.img=c;b.y-=2;b.h+=2;b.smoke=b.n!=='Brunnen'});
 function steam(cx,cy,t){BLD.forEach(b=>{if(!b.smoke)return;[15,b.w*T-15].forEach((x,k)=>{for(let i=0;i<4;i++){const f=(t*.5+i/4+k*.3)%1;ctx.fillStyle=`rgba(225,215,200,${.6*(1-f)})`;const r=3+f*6|0;ctx.fillRect(b.x*T-cx+x-r/2+Math.sin(f*5)*3|0,b.y*T-cy+16-f*26|0,r,r)}})})}
-document.getElementById('hint').textContent='WASD: laufen · Shift: rennen · Pfeiltasten: Menü · Enter: wählen · Esc: zurück · P: Dex · N: Ton';
+document.getElementById('hint').textContent='WASD: laufen · Shift: rennen · Pfeiltasten: Menü · Enter: wählen · Esc: Pause/zurück · P: Dex · N: Ton';
 addEventListener('keydown',e=>{if(e.code==='KeyN')MUTE=!MUTE});
 {const b=document.createElement('button');b.textContent='♪';b.id='snd';b.style.cssText='position:absolute;top:calc(var(--s)*4px);right:calc(var(--s)*30px);font:inherit;font-size:calc(var(--s)*5px);background:#1d2b22;color:#e9e2c8;border:2px solid #e9e2c8';b.onclick=()=>MUTE=!MUTE;document.getElementById('stage').appendChild(b)}
 try{const v=JSON.parse(localStorage.getItem('messing4'));if(v){TEAM=v.TEAM;Q=v.Q}}catch(_){}
@@ -710,13 +726,14 @@ function drawBattle(){const n=performance.now(),e=n-BT.t0,c=ctx;
  GL['.']='00002';GL['/']='11244';
  const rt=(t,xr,y,col)=>pxt(c,t,xr-t.replace(/ß/g,'ss').length*4,y,col),cap=(x,y,w,h)=>{S(c,'#2b1d14',x-1,y-1,w+2,h+2);S(c,'#4a4a56',x,y,w,h)};
  S(c,'#2c3150',0,104,160,40);
- [[BT.me,82,68,76,34,0],[BT.w,2,6,76,27,1]].forEach(([m,x,y,w,h,i])=>{
+ [[BT.me,80,66,78,36,0],[BT.w,2,6,76,21,1]].forEach(([m,x,y,w,h,i])=>{
+  
   S(c,'#2b1d14',x-1,y-1,w+2,h+2);S(c,'#f7f2e1',x,y,w,h);S(c,'#c9bd9c',x,y+h-1,w,1);
   pxt(c,CRE[m.i].n,x+4,y+3);rt('LV'+m.lv,x+w-4,y+3);
   const q=Math.max(0,BT.hp[i])/maxhp(m);m['bar']=(m.bar??q)+(q-(m.bar??q))*.12;
   cap(x+4,y+10,w-8,7);pxt(c,'HP',x+6,y+11,'#f0a030');S(c,'#2b1d14',x+16,y+12,w-22,3);S(c,m.bar>.5?'#4cae50':m.bar>.2?'#e0a020':'#d8402c',x+16,y+12,(w-22)*m.bar,3);
-  pxt(c,`A${m.a||1} V${m.d||1}`,x+4,y+19);
-  if(!i){rt(`${Math.max(0,BT.hp[i])}/${maxhp(m)}`,x+w-4,y+19);const ex=Math.max(0,Math.min(1,m.xp/(m.lv*2)));cap(x+4,y+26,w-8,6);pxt(c,'ERF',x+6,y+26,'#f0a030');S(c,'#2b1d14',x+20,y+27,w-26,4);S(c,'#3a8ee0',x+20,y+27,(w-26)*ex,4)}});
+  if(!i){let n=`HP ${Math.max(0,BT.hp[i])}/${maxhp(m)}`;rt(n,x+w-4,y+19);
+   S(c,'#c9bd9c',x+4,y+25,w-8,1);const ex=Math.max(0,Math.min(1,m.xp/(m.lv*2)));cap(x+4,y+28,w-8,6);pxt(c,'ERF',x+6,y+28,'#f0a030');S(c,'#2b1d14',x+20,y+29,w-26,4);S(c,'#3a8ee0',x+20,y+29,(w-26)*ex,4)}});
  if(ball){const[x,y,w]=ball;c.save();c.translate(x+w,y);c.rotate(w*.12);c.drawImage(CAP,-6.5,-8.5);c.restore()}c.restore()}
 /* ---------- NPCs ---------- */
 const look=(k,hat)=>{const o={};for(const key in SP){const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');g.drawImage(SP[key],0,0);
@@ -770,8 +787,8 @@ function mini(x,y,i,f,mv,mirror){const c=CRE[i],m=c.c1,h=shd(m,1.45),d=shd(m,.6)
  else if(k===2){const up=(mv?f:f>>1)&1,o=up?-1:1;B(0,up?2:8,4,3,h);B(12,up?2:8,4,3,h);B(4,4+o,8,8);eye(5,6+o);eye(9,6+o);R('#e8a020',7,10+o,2,2)}
  else if(k===3){for(let j=3;j>0;j--){const w=mv?Math.round(Math.sin(f*Math.PI/2+j*1.7)*1.6):0;B(1+j*3.5|0,10+w,4,4,j%2?d:m)}const w=mv?f&1:0;B(1,6+w,6,6);eye(2,8+w);R('#d8402c',-2,11+w,3,1)}
  else{B(1,11,14,4,d);for(let j=0;j<4;j++)R(h,2+(j*4+(mv?4-f:0))%13,13,2,1);B(3,6-bob,11,4);B(6,2-bob,6,4);B(0,3-bob,5,2,d);eye(8,3-bob)}}
-function drawPal(cx,cy,py,after,t){if(!TEAM.length&&!PALON)return;const q=P.moving?P.prog:0,x=FOL.x+(P.x-FOL.x)*q,y=FOL.y+(P.y-FOL.y)*q;
- if(after!==(y>py))return;if(P.x!==FOL.x)flip=P.x>FOL.x;const i=TEAM.length?TEAM[0].i:Q.s||0,f=Math.floor(t*(P.moving?11:4))&3,X=x*T-cx,Y=y*T-cy;
+function drawPal(cx,cy,py,after,t){const lead=TEAM.find(m=>m.hp>0);if(TEAM.length?!lead:!PALON)return;const q=P.moving?P.prog:0,x=FOL.x+(P.x-FOL.x)*q,y=FOL.y+(P.y-FOL.y)*q;
+ if(after!==(y>py))return;if(P.x!==FOL.x)flip=P.x>FOL.x;const i=lead?lead.i:Q.s||0,f=Math.floor(t*(P.moving?11:4))&3,X=x*T-cx,Y=y*T-cy;
  S(ctx,'rgba(0,0,0,.28)',X+3,Y+14,10,1.5);mini(X+3,Y+(i%5===2?2:5),i,f,P.moving,flip)}
 function hole(){const g=ROOMS.up.img.getContext('2d');
  [[96,2,20,24],[90,8,32,12],[100,0,10,30]].forEach(r=>S(g,'#1c120e',...r));S(g,'#1d2850',99,7,14,13);S(g,'#fff3a0',102,10,1,1);S(g,'#fff3a0',109,15,1,1);
@@ -806,6 +823,23 @@ addEventListener('keydown',e=>{const on=dex.classList.contains('on');
  else if(e.code==='ArrowLeft'||e.code==='KeyA')showDex((sel+19)%20);
  else if(e.code==='ArrowDown'||e.code==='KeyS')showDex((sel+5)%20);
  else if(e.code==='ArrowUp'||e.code==='KeyW')showDex((sel+15)%20)},true);
+/* ===== Pause-Menü (Esc): Maus wird sichtbar ===== */
+{const pz=document.getElementById('pause'),pl=document.getElementById('pl');let sel=0,prev=false,rs=0,rsT=0;
+ const resume=()=>{PAUSED=false;lock=prev;held.length=0;run=false;document.body.classList.remove('paused');pz.classList.remove('on')};
+ const defs=[
+  [()=>'Weiter',resume],
+  [()=>'Kreaturen-Dex',()=>{resume();openDex(true)}],
+  [()=>'Ton: '+(MUTE?'aus':'an'),()=>{MUTE=!MUTE}],
+  [()=>rs?'Wirklich löschen?':'Spielstand zurücksetzen',()=>{if(!rs){rs=1;rsT=setTimeout(()=>{rs=0;render()},3000);return}try{localStorage.removeItem('messing4')}catch(_){}location.reload()}]];
+ const render=()=>{pl.innerHTML='';defs.forEach((d,j)=>{const b=document.createElement('button');b.textContent=d[0]();b.className=j===sel?'sel':'';b.onmouseenter=()=>{if(sel!==j){sel=j;render()}};b.onclick=()=>{d[1]();if(PAUSED)render()};pl.appendChild(b)})};
+ const open=()=>{PAUSED=true;prev=lock;lock=true;held.length=0;run=false;sel=0;rs=0;clearTimeout(rsT);document.body.classList.add('paused');pz.classList.add('on');render()};
+ addEventListener('keydown',e=>{const c=e.code,n=defs.length;
+  if(PAUSED){e.stopImmediatePropagation();e.preventDefault();if(e.repeat)return;
+   if(c==='Escape'){resume();return}
+   if(c==='ArrowUp'||c==='KeyW')sel=(sel+n-1)%n;else if(c==='ArrowDown'||c==='KeyS')sel=(sel+1)%n;
+   else if(c==='Enter'||c==='Space'||c==='KeyZ'){defs[sel][1]();if(!PAUSED)return}
+   render();return}
+  if(c==='Escape'&&!e.repeat&&!MENU&&!BT&&!CUT&&!fdir&&!dex.classList.contains('on')){e.stopImmediatePropagation();e.preventDefault();open()}},true)}
 addEventListener('resize',fit);addEventListener('orientationchange',fit);fit();
 </script>
 </body>
