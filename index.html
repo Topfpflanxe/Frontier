@@ -78,14 +78,14 @@ body #box.bat.list{top:calc(var(--by)*1px + var(--bz)*88px)!important;height:cal
 #pp button.sel{border-color:#f2a33a;background:#34503f}
 #pp small{display:block;margin-top:10px;font-size:8px;opacity:.6}
 body.paused *{cursor:auto!important}
-body.paused #pp button{cursor:pointer!important}
+#pp,#pp *{pointer-events:none}
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="c"></canvas><div id="area">Kesselheim</div><div id="box"></div><div id="flash"></div><button id="dexBtn">DEX</button></div>
 <div id="hint">WASD: laufen &nbsp; Shift: rennen &nbsp; Pfeiltasten: Menü &nbsp; Enter: wählen &nbsp; Esc: Pause &nbsp; P: Dex</div>
 <div id="ui"><div id="dpad" data-d="-1"><i>▲</i><i>▼</i><i>◀</i><i>▶</i></div><div id="bs"><div class="b" id="bB">B</div><div class="b" id="bA">A</div></div></div>
-<div id="pause"><div id="pp"><h2>PAUSE</h2><div id="pl"></div><small>Esc: weiter · Pfeile + Enter oder Maus</small></div></div>
+<div id="pause"><div id="pp"><h2>PAUSE</h2><div id="pl"></div><small>Esc: weiter · Pfeile/WASD + Enter</small></div></div>
 <div id="dex"><div id="dexp"><div id="dexh"><span>KREATUREN-DEX <small style="opacity:.6;font-size:7px">Pfeile · Esc · R: Reset</small></span><span><button id="dexR">Reset</button> <button id="dexX">X</button></span></div><div id="dexg"></div><div id="dexd"></div></div></div>
 <script>
 const T=16;let VW=320,VH=208,MW=80,MH=60;
@@ -605,7 +605,6 @@ const save=()=>{try{localStorage.setItem('messing4',JSON.stringify({TEAM,Q}))}ca
 const pic=(m,flip)=>`<div>${CRE[m.i].n} L${m.lv}<br>HP ${Math.max(0,m.hp)}/${maxhp(m)}<br><img src="${CRE[m.i].cv.toDataURL()}" style="width:calc(var(--s)*32px);image-rendering:pixelated${flip?';transform:scaleX(-1)':''}"></div>`;
 /* ===== Kein Typ-System mehr =====
    Jeder Bot hat dieselben 4 Attacken. Balancing kommt später. */
-const MAXAP=[25,10,10,10];
 const ST=[{n:'Panzerung',w:'d',v:.5,selbst:1,info:'Eigene Vert. steigt'},{n:'Überdruck',w:'a',v:.5,selbst:1,info:'Eigener Angriff steigt'},{n:'Rostfunke',w:'d',v:-.5,selbst:0,info:'Gegner Vert. sinkt'}];
 /* Level-Unterschied: gleiches Level = 1x, höheres Level macht deutlich mehr, niedrigeres deutlich weniger Schaden */
 const lvf=(a,d)=>Math.min(2.5,Math.max(.4,((a.lv+2)/(d.lv+2))**2.5));
@@ -620,9 +619,6 @@ const alive=()=>TEAM.some(m=>m.hp>0);
 function bereit(){const n=TEAM.findIndex(m=>m.hp>0);if(n<0)return false;if(n>0)[TEAM[0],TEAM[n]]=[TEAM[n],TEAM[0]];TEAM.forEach(m=>{if(m.hp>0)m.hp=maxhp(m)});return true}
 const LV_ALLE=10; /* ab diesem Level kennt ein Bot alle Attacken */
 const known=m=>{if(m.mv===undefined)m.mv=Math.random()*3|0;return m.lv>=LV_ALLE?[0,1,2]:[m.mv]};
-const apOf=m=>m.ap||(m.ap=[...MAXAP]);
-/* AP verbrauchen; sind alle leer, geht der Rammstoß trotzdem (Verzweiflung) */
-const nutze=(m,j)=>{const a=apOf(m);if(a[j]>0){a[j]--;return true}return j===0&&[0,...known(m).map(k=>k+1)].every(i=>a[i]<=0)};
 /* ===== Kampf: Kampf / Tasche / Wechsel / Flucht ===== */
 const FLUCHT_TREFFER=.3;
 const bag=()=>Q.bag||(Q.bag={cap:5,trank:3});
@@ -640,10 +636,11 @@ function besiegt(w,r){const n=TEAM.findIndex(m=>m.hp>0);
 function gegner(w,t){const me=TEAM[0],q=ST[known(w)[Math.random()*known(w).length|0]],x=neuWert(w,me,q),r=t+' '+(Math.random()<.3&&x.neu!==x.alt?status(w,me,q):hit(w,me));save();if(me.hp>0)return fight(w,r);besiegt(w,r)}
 function angriff(w){const me=TEAM[0],o={battle:true},t=hit(me,w);if(w.hp>0)return gegner(w,t);
  me.xp+=w.lv;let up='';if(me.xp>=me.lv*2){me.xp=0;me.lv++;me.hp+=6;up=` Level ${me.lv}!`}save();menu(t+` ${CRE[w.i].n} ist besiegt.`+up,[['Weiter',w.win]],o)}
-function kampf(w){const me=TEAM[0],a=apOf(me);
- const mv=[['Rammstoß',()=>angriff(w),`Kraft ${schaden(me,w)}`,0],...known(me).map(k=>[ST[k].n,()=>gegner(w,status(me,w,ST[k])),ST[k].info,k+1])];
- menu('',mv.map(([n,f,,j])=>[n,()=>{if(!nutze(me,j))return fight(w,'Keine AP mehr für diese Attacke!');f()}]),
-  {battle:true,layout:'moves',cols:2,back:()=>fight(w),info:i=>`<div>AP ${a[mv[i][3]]}/${MAXAP[mv[i][3]]}</div><div class="ef">${mv[i][2]}</div>`})}
+function kampf(w){const me=TEAM[0];
+ /* AP = Attack Points = Schaden der Attacke. Kein Verbrauch, Attacken sind unbegrenzt einsetzbar. */
+ const mv=[['Rammstoß',()=>angriff(w),schaden(me,w),''],...known(me).map(k=>[ST[k].n,()=>gegner(w,status(me,w,ST[k])),0,ST[k].info])];
+ menu('',mv.map(([n,f])=>[n,f]),
+  {battle:true,layout:'moves',cols:2,back:()=>fight(w),info:i=>`${mv[i][2]>0?`<div>${mv[i][2]} AP</div>`:''}${mv[i][3]?`<div class="ef">${mv[i][3]}</div>`:''}`})}
 function tasche(w,msg){const b=bag(),me=TEAM[0];
  menu(msg||'Tasche',[[`Fangkapsel x${b.cap}`,()=>{
    if(w.tr)return tasche(w,'Fremde Bots kann man nicht fangen.');
@@ -667,7 +664,7 @@ function flucht(w){if(w.tr)return fight(w,'Aus diesem Duell kannst du nicht flie
  if(Math.random()<FLUCHT_TREFFER){const me=TEAM[0];t=hit(w,me)+' '+t;
   if(me.hp<=0){const n=TEAM.findIndex(m=>m.hp>0);if(n>=0)[TEAM[0],TEAM[n]]=[TEAM[n],TEAM[0]];else t+=' Dein Team ist außer Betrieb. Bring es zur Werkstatt.'}save()}
  menu(t,[['Weiter']],{battle:true})}
-function fight(w,msg){if(!BT||BT.w!==w){if(!bereit())return menu('Kein Bot ist einsatzbereit. Die Werkstatt repariert dein Team.',[['Weiter']])}const me=TEAM[0];if(!BT||BT.w!==w){const n=performance.now();[...TEAM,w].forEach(m=>{frisch(m);m.ap=[...MAXAP]});BT={w,t0:n,until:n+1100,q:[],hp:[me.hp,w.hp]}}if(BT.me!==me){BT.me=me;BT.hp[0]=me.hp}
+function fight(w,msg){if(!BT||BT.w!==w){if(!bereit())return menu('Kein Bot ist einsatzbereit. Die Werkstatt repariert dein Team.',[['Weiter']])}const me=TEAM[0];if(!BT||BT.w!==w){const n=performance.now();[...TEAM,w].forEach(frisch);BT={w,t0:n,until:n+1100,q:[],hp:[me.hp,w.hp]}}if(BT.me!==me){BT.me=me;BT.hp[0]=me.hp}
  if(msg)return menu(msg,[['Weiter',()=>fight(w)]],{battle:true});
  menu(`Was soll ${CRE[me.i].n} tun?`,[['Kampf',()=>kampf(w)],['Tasche',()=>tasche(w)],['Wechsel',()=>wechsel(w)],['Flucht',()=>flucht(w)]],{battle:true,cols:2})}
 function showWild(){if(!TEAM.length)return menu('Ohne Bot ist das zu gefährlich!',[['Weiter']]);const w=mon(Math.random()*CRE.length|0,Math.max(2,TEAM[0].lv+(Math.random()*3|0)-2));fight(w,`Ein wilder ${CRE[w.i].n} rattert aus dem Dampf!`)}
@@ -831,7 +828,7 @@ addEventListener('keydown',e=>{const on=dex.classList.contains('on');
   [()=>'Kreaturen-Dex',()=>{resume();openDex(true)}],
   [()=>'Ton: '+(MUTE?'aus':'an'),()=>{MUTE=!MUTE}],
   [()=>rs?'Wirklich löschen?':'Spielstand zurücksetzen',()=>{if(!rs){rs=1;rsT=setTimeout(()=>{rs=0;render()},3000);return}try{localStorage.removeItem('messing4')}catch(_){}location.reload()}]];
- const render=()=>{pl.innerHTML='';defs.forEach((d,j)=>{const b=document.createElement('button');b.textContent=d[0]();b.className=j===sel?'sel':'';b.onmouseenter=()=>{if(sel!==j){sel=j;render()}};b.onclick=()=>{d[1]();if(PAUSED)render()};pl.appendChild(b)})};
+ const render=()=>{pl.innerHTML='';defs.forEach((d,j)=>{const b=document.createElement('button');b.textContent=d[0]();b.className=j===sel?'sel':'';pl.appendChild(b)})};
  const open=()=>{PAUSED=true;prev=lock;lock=true;held.length=0;run=false;sel=0;rs=0;clearTimeout(rsT);document.body.classList.add('paused');pz.classList.add('on');render()};
  addEventListener('keydown',e=>{const c=e.code,n=defs.length;
   if(PAUSED){e.stopImmediatePropagation();e.preventDefault();if(e.repeat)return;
